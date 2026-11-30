@@ -31,20 +31,29 @@ struct DarkroomLogApp: App {
     @State private var showStoreError = false
     @AppStorage("forceDarkMode") private var forceDarkMode: Bool = false
 
+    @AppStorage("selectedTab") private var selectedTabRaw: String = AppTab.darkroom.rawValue
+
+    private var selectedTab: Binding<AppTab> {
+        Binding(
+            get: { AppTab.resolve(selectedTabRaw) },
+            set: { selectedTabRaw = $0.rawValue }
+        )
+    }
+
     init() {
         _ = NotificationManager.shared
     }
 
     var body: some Scene {
         WindowGroup {
-            TabView {
-                Tab("Darkroom", systemImage: "photo.stack") {
+            TabView(selection: selectedTab) {
+                Tab("Darkroom", systemImage: "photo.stack", value: AppTab.darkroom) {
                     SessionListView()
                 }
-                Tab("Light Table", systemImage: "film") {
+                Tab("Light Table", systemImage: "film", value: AppTab.lightTable) {
                     FilmRollListView()
                 }
-                Tab("Chemistry", systemImage: "flask") {
+                Tab("Chemistry", systemImage: "flask", value: AppTab.chemistry) {
                     ChemistryView()
                 }
             }
