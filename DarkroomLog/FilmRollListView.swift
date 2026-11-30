@@ -120,6 +120,7 @@ struct FilmRollDetailView: View {
     @State private var editingStep: FilmDevStep? = nil
     @State private var showCopySteps = false
     @State private var copySource: FilmRoll? = nil
+    @State private var editMode: EditMode = .inactive
 
     private var linkedPrints: [Print] {
         allPrints
@@ -162,7 +163,7 @@ struct FilmRollDetailView: View {
 
             let sortedSteps = roll.sortedDevSteps
 
-            Section("Development Steps") {
+            Section {
                 ForEach(Array(sortedSteps.enumerated()), id: \.element.persistentModelID) { i, step in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
@@ -178,7 +179,7 @@ struct FilmRollDetailView: View {
                             .foregroundStyle(.tertiary)
                     }
                     .contentShape(Rectangle())
-                    .onTapGesture { editingStep = step }
+                    .onTapGesture { if !editMode.isEditing { editingStep = step } }
                 }
                 .onDelete { offsets in
                     for step in offsets.map({ sortedSteps[$0] }) {
@@ -193,6 +194,18 @@ struct FilmRollDetailView: View {
 
                 Button { showCopySteps = true } label: {
                     Label("Copy steps from another roll…", systemImage: "doc.on.doc")
+                }
+            } header: {
+                HStack {
+                    Text("Development Steps")
+                    Spacer()
+                    if sortedSteps.count >= 2 {
+                        Button(editMode.isEditing ? "Done" : "Reorder") {
+                            withAnimation { editMode = editMode.isEditing ? .inactive : .active }
+                        }
+                        .font(.subheadline)
+                        .textCase(nil)
+                    }
                 }
             }
 
@@ -259,6 +272,10 @@ struct FilmRollDetailView: View {
                     }
                 }
             }
+        }
+        .environment(\.editMode, $editMode)
+        .onChange(of: roll.devSteps.count) { _, n in
+            if n < 2 { editMode = .inactive }
         }
         .navigationTitle(roll.name.isEmpty ? (roll.film.isEmpty ? "Roll" : roll.film) : roll.name)
         .navigationBarTitleDisplayMode(.inline)
