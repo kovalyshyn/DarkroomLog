@@ -111,7 +111,7 @@ struct FilmRollRow: View {
 struct FilmRollDetailView: View {
     @Bindable var roll: FilmRoll
     @Environment(\.modelContext) private var context
-    @Query private var allPrints: [Print]
+    @Query private var linkedPrints: [Print]
 
     @State private var editingRoll = false
     @State private var showSharePreview = false
@@ -123,10 +123,13 @@ struct FilmRollDetailView: View {
     @State private var copySource: FilmRoll? = nil
     @State private var editMode: EditMode = .inactive
 
-    private var linkedPrints: [Print] {
-        allPrints
-            .filter { $0.filmRoll?.id == roll.id }
-            .sorted { $0.createdAt < $1.createdAt }
+    init(roll: FilmRoll) {
+        self.roll = roll
+        let rollID = roll.id
+        _linkedPrints = Query(
+            filter: #Predicate<Print> { $0.filmRoll?.id == rollID },
+            sort: \.createdAt
+        )
     }
 
     var body: some View {
