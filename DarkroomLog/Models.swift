@@ -37,7 +37,7 @@ enum FilmRollStatus: String, CaseIterable {
 }
 
 enum EquipmentType: String, CaseIterable {
-    case enlarger, camera, lens, paper, filmStock, developer
+    case enlarger, camera, lens, filter, paper, filmStock, developer
 
     var label: String {
         switch self {
@@ -45,6 +45,7 @@ enum EquipmentType: String, CaseIterable {
         case .camera:    return "Camera"
         case .filmStock: return "Film Stock"
         case .lens:      return "Lens"
+        case .filter:    return "Filter"
         case .paper:     return "Paper"
         case .developer: return "Developer"
         }
@@ -56,6 +57,7 @@ enum EquipmentType: String, CaseIterable {
         case .camera:    return "Cameras"
         case .filmStock: return "Film Stocks"
         case .lens:      return "Lenses"
+        case .filter:    return "Filters"
         case .paper:     return "Papers"
         case .developer: return "Developers"
         }
@@ -122,6 +124,7 @@ class FilmRoll {
     var developedAt: Date?
     var doneAt: Date?
     @Relationship(deleteRule: .cascade) var devSteps: [FilmDevStep] = []
+    @Relationship(deleteRule: .cascade) var frameGroups: [FrameGroup] = []
 
     var rollStatus: FilmRollStatus {
         get { FilmRollStatus(rawValue: statusRaw) ?? .loaded }
@@ -279,6 +282,7 @@ class Print {
     var exposureTimesData: String = ""  // legacy CSV — kept for migration/backup
     var exposureTimes: [Int] = []   // native storage
     var aperture: String = ""
+    var paper: String = ""
     var notes: String
     var rating: Int = 0        // 0 = unrated, 1–3 stars
     var createdAt: Date
@@ -295,8 +299,25 @@ class Print {
     }
 }
 
+@Model
+class FrameGroup {
+    var fromFrame: Int?
+    var toFrame: Int?
+    var lens: String = ""
+    var filter: String = ""
+    var notes: String = ""
+
+    init(fromFrame: Int? = nil, toFrame: Int? = nil, lens: String = "", filter: String = "", notes: String = "") {
+        self.fromFrame = fromFrame
+        self.toFrame = toFrame
+        self.lens = lens
+        self.filter = filter
+        self.notes = notes
+    }
+}
+
 /// Every persisted model — the single list shared by the app container and test containers.
 enum AppSchema {
     static let models: [any PersistentModel.Type] =
-        [Session.self, Print.self, Equipment.self, FilmRoll.self, ChemBatch.self, FilmDevStep.self]
+        [Session.self, Print.self, Equipment.self, FilmRoll.self, ChemBatch.self, FilmDevStep.self, FrameGroup.self]
 }
