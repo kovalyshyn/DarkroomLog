@@ -64,6 +64,31 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         saveTimers(timers)
     }
 
+    // MARK: - Film development step (not a wash timer: never stored in the wash list)
+
+    private let devStepId = "devStepEnd"
+
+    func scheduleDevStepEnd(at date: Date, stepName: String) {
+        let content = UNMutableNotificationContent()
+        content.title = "Development step finished"
+        content.body = stepName
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+
+        // The trigger needs a positive interval; a step that has just ended still alerts.
+        let trigger = UNTimeIntervalNotificationTrigger(
+            timeInterval: max(date.timeIntervalSinceNow, 1),
+            repeats: false
+        )
+        UNUserNotificationCenter.current().add(
+            UNNotificationRequest(identifier: devStepId, content: content, trigger: trigger)
+        )
+    }
+
+    func cancelDevStepEnd() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [devStepId])
+    }
+
     func cancelTimer(id: String) {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
         var timers = loadTimers()

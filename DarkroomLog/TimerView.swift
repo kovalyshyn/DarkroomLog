@@ -5,13 +5,10 @@ import CoreMotion
 struct TimerView: View {
     var onStop: ((Int) -> Void)? = nil
     var intervals: [Int] = []
-    var stepNames: [String] = []
-    var agitationSchemes: [AgitationScheme?] = []
     var darkroomMode: Bool = true
 
     @State private var elapsed: Int = 0
     @State private var isRunning: Bool = false
-    @State private var isPaused: Bool = false
     @State private var timer: Timer? = nil
     @State private var audioPlayer: AVAudioPlayer?
     @State private var bellPlayer: AVAudioPlayer?
@@ -23,16 +20,9 @@ struct TimerView: View {
         .compactMap { $0 as? UIWindowScene }.first?.screen.brightness ?? 0.5
     @State private var nextTargetIndex: Int = 0
     @State private var skipIntervals: Bool = false
-    @State private var isAgitating: Bool = false
-    @State private var agitationPulse: Double = 0
     @State private var restartTick: Int = 0
 
-    private var isDevTimer: Bool {
-        !darkroomMode && !intervals.isEmpty
-    }
-
     private var stepElapsed: Int {
-        if isDevTimer { return elapsed }
         let stepStart = nextTargetIndex > 0 ? cumulativeTargets[nextTargetIndex - 1] : 0
         return elapsed - stepStart
     }
@@ -48,13 +38,6 @@ struct TimerView: View {
         let stepDuration = intervals[nextTargetIndex]
         guard stepDuration > 0 else { return 1 }
         return Double(stepElapsed) / Double(stepDuration)
-    }
-
-    private var currentStepName: String? {
-        guard stepNames.count == intervals.count,
-              nextTargetIndex < stepNames.count else { return nil }
-        let n = stepNames[nextTargetIndex]
-        return n.isEmpty ? nil : n
     }
 
     private var cumulativeTargets: [Int] {
@@ -76,11 +59,6 @@ struct TimerView: View {
 
                 if !intervals.isEmpty && isRunning && !skipIntervals {
                     VStack(spacing: 4) {
-                        if let name = currentStepName {
-                            Text(name)
-                                .font(.system(size: 16, weight: .light))
-                                .foregroundStyle(darkroomMode ? DarkroomColor.stepName : Color.white.opacity(0.55))
-                        }
                         Text("\(min(nextTargetIndex + 1, intervals.count)) / \(intervals.count)")
                             .font(.system(size: 14, weight: .regular))
                             .foregroundStyle(darkroomMode ? DarkroomColor.timeIdle : Color.white.opacity(0.4))
@@ -93,7 +71,7 @@ struct TimerView: View {
                     .foregroundStyle(darkroomMode
                         ? (isRunning ? DarkroomColor.timeActive : DarkroomColor.timeIdle)
                         : (isRunning
-                            ? (isDevTimer && isPaused ? Color.white.opacity(0.45) : Color.white)
+                            ? Color.white
                             : Color.white.opacity(0.35)))
                     .contentTransition(.numericText())
                     .animation(.linear(duration: 0.1), value: elapsed)
@@ -113,12 +91,6 @@ struct TimerView: View {
                     .frame(height: 2)
                     .padding(.horizontal, 40)
                     .padding(.top, 20)
-
-                    Text("🌀")
-                        .font(.system(size: 48))
-                        .opacity(isAgitating ? (0.3 + 0.7 * agitationPulse) : 0)
-                        .padding(.top, 16)
-                        .animation(isAgitating ? nil : .easeOut(duration: 0.3), value: isAgitating)
                 }
 
                 Spacer()
@@ -134,18 +106,6 @@ struct TimerView: View {
                 }
 
                 let hintText: String = {
-                    if isDevTimer {
-                        if !isRunning && skipIntervals { return "done · swipe → to exit" }
-                        if !isRunning { return "tap to start" }
-                        if isPaused {
-                            if elapsed == 0 {
-                                let stepNum = min(nextTargetIndex + 1, intervals.count)
-                                return "tap to start step \(stepNum) · swipe ← to skip"
-                            }
-                            return "tap to resume · swipe ← to skip"
-                        }
-                        return "tap to pause · swipe ← to skip"
-                    }
                     if isRunning { return "tap · knock · toss to restart" }
                     if skipIntervals && !intervals.isEmpty { return "tap to continue free" }
                     return "tap to start"
@@ -164,9 +124,6 @@ struct TimerView: View {
                     if value.translation.width > 80 {
                         stopTimer()
                         dismiss()
-                    } else if value.translation.width < -80, isDevTimer, isRunning {
-                        playBell()
-                        advanceDevStep()
                     }
                 }
         )
@@ -207,8 +164,6 @@ struct TimerView: View {
     private func handleTap() {
         if !isRunning {
             startTimer()
-        } else if isDevTimer {
-            isPaused.toggle()
         } else {
             restartTimer()
         }
@@ -228,12 +183,10 @@ struct TimerView: View {
 
     private func makeTickTimer() -> Timer {
         Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
-            if isPaused { return }
             elapsed += 1
             playTick()
             checkIntervalBell()
             checkMinuteBell()
-            updateAgitation()
         }
     }
 
@@ -242,12 +195,9 @@ struct TimerView: View {
         if (screen?.brightness ?? 1) > Self.dimGuardThreshold { originalBrightness = screen?.brightness ?? 0.5 }
         if darkroomMode { screen?.brightness = Self.dimmedBrightness }
         isRunning = true
-        isPaused = false
         elapsed = 0
         nextTargetIndex = 0
         skipIntervals = false
-        isAgitating = false
-        agitationPulse = 0
         timer = makeTickTimer()
     }
 
@@ -257,24 +207,8 @@ struct TimerView: View {
         elapsed = 0
         nextTargetIndex = 0
         skipIntervals = false
-        isPaused = false
-        isAgitating = false
-        agitationPulse = 0
         restartTick += 1
         timer = makeTickTimer()
-    }
-
-    private func advanceDevStep() {
-        nextTargetIndex += 1
-        isAgitating = false
-        agitationPulse = 0
-        if nextTargetIndex >= intervals.count {
-            skipIntervals = true
-            stopTimer()
-            return
-        }
-        elapsed = 0
-        isPaused = true
     }
 
     private func stopTimer() {
@@ -284,55 +218,10 @@ struct TimerView: View {
         screen?.brightness = originalBrightness
     }
 
-    // MARK: - Agitation
-
-    private func updateAgitation() {
-        guard !agitationSchemes.isEmpty,
-              nextTargetIndex < agitationSchemes.count,
-              let scheme = agitationSchemes[nextTargetIndex],
-              isRunning, !skipIntervals else {
-            if isAgitating { stopAgitation() }
-            return
-        }
-        let stepEl = stepElapsed
-        let shouldAgitate: Bool
-        if scheme.initialSeconds > 0 && stepEl <= scheme.initialSeconds {
-            shouldAgitate = true
-        } else {
-            shouldAgitate = scheme.intervalSeconds > 0 &&
-                            stepEl >= scheme.intervalSeconds &&
-                            (stepEl % scheme.intervalSeconds) < scheme.durationSeconds
-        }
-        guard shouldAgitate != isAgitating else { return }
-        isAgitating = shouldAgitate
-        if shouldAgitate {
-            if stepEl > scheme.initialSeconds { playBell() }
-            agitationPulse = 0
-            withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) {
-                agitationPulse = 1
-            }
-        } else {
-            stopAgitation()
-        }
-    }
-
-    private func stopAgitation() {
-        isAgitating = false
-        withAnimation(.easeOut(duration: 0.3)) { agitationPulse = 0 }
-    }
-
     // MARK: - Interval bells
 
     private func checkIntervalBell() {
         guard !skipIntervals else { return }
-        if isDevTimer {
-            guard nextTargetIndex < intervals.count else { return }
-            if elapsed == intervals[nextTargetIndex] {
-                playBell()
-                advanceDevStep()
-            }
-            return
-        }
         let targets = cumulativeTargets
         guard nextTargetIndex < targets.count else { return }
         if elapsed == targets[nextTargetIndex] {
@@ -349,10 +238,6 @@ struct TimerView: View {
 
     private func checkMinuteBell() {
         guard !darkroomMode, elapsed > 0, elapsed % 60 == 0 else { return }
-        let currentStepHasAgitation = !agitationSchemes.isEmpty &&
-            nextTargetIndex < agitationSchemes.count &&
-            agitationSchemes[nextTargetIndex] != nil
-        guard !currentStepHasAgitation else { return }
         playBell()
     }
 

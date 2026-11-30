@@ -248,12 +248,9 @@ struct FilmRollDetailView: View {
 
             if !sortedSteps.isEmpty {
                 Section {
-                    NavigationLink(destination: TimerView(
-                        intervals: sortedSteps.map { $0.seconds },
-                        stepNames: sortedSteps.map { $0.name },
-                        agitationSchemes: sortedSteps.map { $0.agitationScheme },
-                        darkroomMode: false
-                    )) {
+                    NavigationLink(destination: DevTimerView(steps: sortedSteps.map {
+                        DevTimerEngine.Step(name: $0.name, seconds: $0.seconds, agitation: $0.agitationScheme)
+                    })) {
                         Label("Start Dev Timer", systemImage: "timer")
                     }
                 }
