@@ -81,3 +81,18 @@ func migrateSessionPaperToPrints(context: ModelContext, defaults: UserDefaults =
         try context.save()
     }
 }
+
+/// One-time migration: the roll-level lens became per-frame records (v1.11). A roll with a
+/// lens and no frame records gets one "all frames" record; `roll.lens` is then cleared.
+func migrateRollLensToFrames(context: ModelContext, defaults: UserDefaults = .standard) {
+    runOnce("didMoveRollLensToFramesV111", defaults: defaults) {
+        let rolls = try context.fetch(FetchDescriptor<FilmRoll>())
+        for roll in rolls where !roll.lens.isEmpty && roll.frameGroups.isEmpty {
+            let g = FrameGroup(lens: roll.lens)
+            context.insert(g)
+            roll.frameGroups.append(g)
+            roll.lens = ""
+        }
+        try context.save()
+    }
+}

@@ -116,6 +116,8 @@ struct FilmRollDetailView: View {
     @State private var editingRoll = false
     @State private var showSharePreview = false
     @State private var showAddStep = false
+    @State private var showAddFrames = false
+    @State private var editingFrames: FrameGroup? = nil
     @State private var editingStep: FilmDevStep? = nil
     @State private var showCopySteps = false
     @State private var copySource: FilmRoll? = nil
@@ -143,12 +145,48 @@ struct FilmRollDetailView: View {
                 .font(.subheadline)
             }
 
-            if !roll.film.isEmpty || !roll.developer.isEmpty || !roll.camera.isEmpty || !roll.lens.isEmpty {
+            if !roll.film.isEmpty || !roll.developer.isEmpty || !roll.camera.isEmpty {
                 Section("Film") {
                     if !roll.film.isEmpty      { LabeledContent("Film Stock", value: roll.film).font(.subheadline) }
                     if !roll.developer.isEmpty { LabeledContent("Developer",  value: roll.developer).font(.subheadline) }
                     if !roll.camera.isEmpty    { LabeledContent("Camera",     value: roll.camera).font(.subheadline) }
-                    if !roll.lens.isEmpty      { LabeledContent("Lens",       value: roll.lens).font(.subheadline) }
+                }
+            }
+
+            Section("Frames") {
+                ForEach(roll.sortedFrameGroups) { group in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(group.rowTitle)
+                                .font(.subheadline)
+                            if !group.notes.isEmpty {
+                                Text(group.notes)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        Image(systemName: "pencil")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture { editingFrames = group }
+                    .rowActions(RowActions(
+                        edit: { editingFrames = group },
+                        duplicate: {
+                            let c = group.duplicated()
+                            context.insert(c)
+                            roll.frameGroups.append(c)
+                        },
+                        delete: {
+                            roll.frameGroups.removeAll { $0 === group }
+                            context.delete(group)
+                        }
+                    ))
+                }
+                Button { showAddFrames = true } label: {
+                    Label("Add Frames", systemImage: "plus")
                 }
             }
 
@@ -297,6 +335,24 @@ struct FilmRollDetailView: View {
         .sheet(isPresented: $showSharePreview) {
             FilmRollSharePreviewSheet(roll: roll, printCount: linkedPrints.count)
         }
+        .sheet(isPresented: $showAddFrames) {
+            let d = roll.newFrameGroupDefaults()
+            FrameGroupFormView(initial: (d.from, d.to, d.lens, d.filter, "")) { from, to, lens, filter, notes in
+                let g = FrameGroup(fromFrame: from, toFrame: to, lens: lens, filter: filter, notes: notes)
+                context.insert(g)
+                roll.frameGroups.append(g)
+            }
+        }
+        .sheet(item: $editingFrames) { group in
+            FrameGroupFormView(isNew: false,
+                               initial: (group.fromFrame, group.toFrame, group.lens, group.filter, group.notes)) { from, to, lens, filter, notes in
+                group.fromFrame = from
+                group.toFrame = to
+                group.lens = lens
+                group.filter = filter
+                group.notes = notes
+            }
+        }
         .sheet(isPresented: $showAddStep) {
             FilmDevStepFormView { name, seconds, agitation in
                 let step = FilmDevStep(name: name, seconds: seconds)
@@ -396,7 +452,12 @@ struct FilmRollShareCardView: View {
                 if !roll.film.isEmpty      { ShareCardRow(icon: DRIcon.film,      label: "Film Stock", value: roll.film) }
                 if !roll.developer.isEmpty { ShareCardRow(icon: DRIcon.developer, label: "Developer",  value: roll.developer) }
                 if !roll.camera.isEmpty    { ShareCardRow(icon: DRIcon.camera,    label: "Camera",     value: roll.camera) }
-                if !roll.lens.isEmpty      { ShareCardRow(icon: DRIcon.lens,      label: "Lens",       value: roll.lens) }
+                if !roll.uniqueLenses.isEmpty {
+                    ShareCardRow(icon: DRIcon.lens, label: "Lens", value: roll.uniqueLenses.joined(separator: " · "))
+                }
+                if !roll.uniqueFilters.isEmpty {
+                    ShareCardRow(icon: DRIcon.lens, label: "Filters", value: roll.uniqueFilters.joined(separator: " · "))
+                }
             }
             .padding(20)
 
@@ -620,14 +681,12 @@ struct FilmRollFormView: View {
     @State private var filmType: String = "135"
     @State private var film: String = ""
     @State private var camera: String = ""
-    @State private var lens: String = ""
     @State private var developer: String = ""
     @State private var notes: String = ""
 
     @State private var status: FilmRollStatus = .loaded
     @State private var pickingFilmStock = false
     @State private var pickingCamera = false
-    @State private var pickingLens = false
     @State private var pickingDeveloper = false
 
     private let filmTypes = ["135", "120"]
@@ -655,7 +714,6 @@ struct FilmRollFormView: View {
                     EquipmentRow(label: "Film Stock", value: film)      { pickingFilmStock = true }
                     EquipmentRow(label: "Developer",  value: developer) { pickingDeveloper = true }
                     EquipmentRow(label: "Camera",     value: camera)    { pickingCamera = true }
-                    EquipmentRow(label: "Lens",       value: lens)      { pickingLens = true }
                 }
 
                 Section("Notes") {
@@ -682,7 +740,6 @@ struct FilmRollFormView: View {
                     film = r.film
                     developer = r.developer
                     camera = r.camera
-                    lens = r.lens
                     notes = r.notes
                     status = r.rollStatus
                 }
@@ -690,7 +747,6 @@ struct FilmRollFormView: View {
             .sheet(isPresented: $pickingFilmStock) { EquipmentPickerView(type: .filmStock, selection: $film) }
             .sheet(isPresented: $pickingDeveloper) { EquipmentPickerView(type: .developer, selection: $developer) }
             .sheet(isPresented: $pickingCamera)    { EquipmentPickerView(type: .camera,    selection: $camera) }
-            .sheet(isPresented: $pickingLens)      { EquipmentPickerView(type: .lens,      selection: $lens) }
             
         }
     }
@@ -705,7 +761,6 @@ struct FilmRollFormView: View {
             r.film = film
             r.developer = developer
             r.camera = camera
-            r.lens = lens
             r.notes = trimNotes
             if status != r.rollStatus {
                 r.setStatus(status)
@@ -713,7 +768,7 @@ struct FilmRollFormView: View {
         } else {
             let r = FilmRoll(
                 name: trimName, filmType: filmType, film: film,
-                camera: camera, lens: lens, developer: developer, notes: trimNotes
+                camera: camera, lens: "", developer: developer, notes: trimNotes
             )
             r.date = date
             r.loadedAt = nil

@@ -17,6 +17,7 @@ private final class AppModel {
             migratePrintExposures(context: container.mainContext)
             migrateDedupeEquipment(context: container.mainContext)
             migrateSessionPaperToPrints(context: container.mainContext)
+            migrateRollLensToFrames(context: container.mainContext)
         } catch {
             // The persistent store is unreadable/corrupt. Fall back to an in-memory
             // store so the app still launches and the user can restore from a backup.

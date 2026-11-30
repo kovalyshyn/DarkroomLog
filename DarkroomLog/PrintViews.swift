@@ -595,12 +595,13 @@ struct PrintShareCardView: View {
             // Film: stock · format, then camera/lens/developer from roll
             if let roll = print.filmRoll {
                 let filmValue = [roll.film, roll.filmType].filter { !$0.isEmpty }.joined(separator: " · ")
-                let hasFilmInfo = !filmValue.isEmpty || !roll.camera.isEmpty || !roll.lens.isEmpty || !roll.developer.isEmpty
+                let hasFilmInfo = !filmValue.isEmpty || !roll.camera.isEmpty || !roll.uniqueLenses.isEmpty || !roll.uniqueFilters.isEmpty || !roll.developer.isEmpty
                 if hasFilmInfo {
                     ShareCardHairline()
                     if !filmValue.isEmpty      { ShareCardRow(icon: DRIcon.film,      label: "Film",        value: filmValue,      metrics: m) }
                     if !roll.camera.isEmpty    { ShareCardRow(icon: DRIcon.camera,    label: "Camera",      value: roll.camera,    metrics: m) }
-                    if !roll.lens.isEmpty      { ShareCardRow(icon: DRIcon.lens,      label: "Camera Lens", value: roll.lens,      metrics: m) }
+                    if !roll.uniqueLenses.isEmpty  { ShareCardRow(icon: DRIcon.lens, label: "Camera Lens", value: roll.uniqueLenses.joined(separator: " · "),  metrics: m) }
+                    if !roll.uniqueFilters.isEmpty { ShareCardRow(icon: DRIcon.lens, label: "Filters",     value: roll.uniqueFilters.joined(separator: " · "), metrics: m) }
                     if !roll.developer.isEmpty { ShareCardRow(icon: DRIcon.developer, label: "Film Dev.",   value: roll.developer, metrics: m) }
                 }
             }
