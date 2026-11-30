@@ -317,6 +317,29 @@ struct BackupTests {
         #expect(!String(decoding: data, as: UTF8.self).contains("\n"))
     }
 
+    @Test func legacyLensWithoutFramesRoundTrips() throws {
+        // A roll the lens→frames migration has not reached yet: legacy lens, no frame records.
+        let source = try makeTestContext()
+        let roll = FilmRoll(name: "Legacy")
+        roll.lens = "50mm"
+        source.insert(roll)
+        try source.save()
+
+        let backup = try BackupManager.decode(
+            BackupManager.exportData(sessions: [], equipment: [], filmRolls: [roll]))
+        let rec = try #require(backup.filmRolls.first)
+        #expect(rec.lens == "50mm")
+        #expect(rec.frameGroups == nil)
+
+        let target = try makeTestContext()
+        try BackupManager.restore(backup, context: target)
+        let restored = try #require(all(FilmRoll.self, in: target).first)
+        #expect(restored.frameGroups.count == 1)
+        #expect(restored.frameGroups.first?.isAllFrames == true)
+        #expect(restored.frameGroups.first?.lens == "50mm")
+        #expect(restored.lens == "")
+    }
+
     // MARK: - Older formats
 
     @Test func restoreV2ConvertsLens() throws {

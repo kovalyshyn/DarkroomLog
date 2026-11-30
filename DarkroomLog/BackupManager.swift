@@ -124,10 +124,14 @@ enum BackupManager {
                 EquipmentRecord(name: $0.name, category: $0.category)
             },
             filmRolls: filmRolls.map { roll in
-                FilmRollRecord(
+                // Not yet reached by the lens→frames migration: export it like a v2 roll
+                // (lens, no frame records) so restore converts the lens instead of losing it.
+                let legacyLens = roll.frameGroups.isEmpty && !roll.lens.isEmpty
+                return FilmRollRecord(
                     id: roll.id, name: roll.name, date: roll.date,
                     filmType: roll.filmType, film: roll.film,
-                    camera: roll.camera, lens: roll.uniqueLenses.joined(separator: ", "),
+                    camera: roll.camera,
+                    lens: legacyLens ? roll.lens : roll.uniqueLenses.joined(separator: ", "),
                     developer: roll.developer, notes: roll.notes,
                     devSteps: roll.sortedDevSteps.map {
                         FilmDevStepRecord(
@@ -144,7 +148,7 @@ enum BackupManager {
                     developingAt: roll.developingAt,
                     developedAt: roll.developedAt,
                     doneAt: roll.doneAt,
-                    frameGroups: roll.sortedFrameGroups.map {
+                    frameGroups: legacyLens ? nil : roll.sortedFrameGroups.map {
                         FrameGroupRecord(
                             fromFrame: $0.fromFrame, toFrame: $0.toFrame,
                             lens: $0.lens, filter: $0.filter, notes: $0.notes
