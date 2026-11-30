@@ -58,3 +58,12 @@ func migratePrintExposures(context: ModelContext, defaults: UserDefaults = .stan
         try context.save()
     }
 }
+
+/// One-time migration: collapse duplicate equipment names (case/space-insensitive,
+/// per category) left by earlier versions. Sessions, rolls and prints are untouched.
+func migrateDedupeEquipment(context: ModelContext, defaults: UserDefaults = .standard) {
+    runOnce("didDedupeEquipmentV111", defaults: defaults) {
+        MainActor.assumeIsolated { EquipmentStore(context: context).dedupe() }
+        try context.save()
+    }
+}
