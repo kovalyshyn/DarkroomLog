@@ -63,14 +63,7 @@ struct FilmRollListView: View {
     }
 
     private func deleteRolls(at offsets: IndexSet) {
-        // FilmRoll has no inverse relationship to Print, so deleting a roll would
-        // leave Print.filmRoll pointing at a deleted object. Null those links first.
-        let allPrints = (try? context.fetch(FetchDescriptor<Print>())) ?? []
-        for i in offsets {
-            let roll = filteredRolls[i]
-            for p in allPrints where p.filmRoll?.id == roll.id { p.filmRoll = nil }
-            context.delete(roll)
-        }
+        for i in offsets { deleteRoll(filteredRolls[i], context: context) }
     }
 }
 
