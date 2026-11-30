@@ -271,6 +271,8 @@ struct FilmRollDetailView: View {
                                 .foregroundStyle(.secondary)
                         }
                         .font(.subheadline)
+                        // "Reorder" puts the whole form in edit mode; keep History rows out of it.
+                        .deleteDisabled(editMode.isEditing)
                     }
                     .onDelete { offsets in
                         for i in offsets {
