@@ -251,11 +251,7 @@ struct FilmRollDetailView: View {
 
             if !sortedSteps.isEmpty {
                 Section {
-                    NavigationLink(destination: DevTimerView(steps: sortedSteps.map {
-                        DevTimerEngine.Step(name: $0.name, seconds: $0.seconds, agitation: $0.agitationScheme)
-                    })) {
-                        Label("Start Dev Timer", systemImage: "timer")
-                    }
+                    DevTimerLink(roll: roll)
                 }
             }
 
@@ -416,6 +412,22 @@ struct FilmRollDetailView: View {
         if m == 0 { return "\(sec)s" }
         if sec == 0 { return "\(m)m" }
         return "\(m)m \(sec)s"
+    }
+}
+
+/// The "Start Dev Timer" row, in a view of its own so the pushed timer gets a new value only
+/// when the roll's steps change. `FilmRollDetailView.body` runs again after every update of its
+/// predicate `@Query`; building the timer there handed the pushed screen a new value on each
+/// pass, and the two views kept updating each other forever (main thread hang after the push).
+private struct DevTimerLink: View {
+    let roll: FilmRoll
+
+    var body: some View {
+        NavigationLink(destination: DevTimerView(steps: roll.sortedDevSteps.map {
+            DevTimerEngine.Step(name: $0.name, seconds: $0.seconds, agitation: $0.agitationScheme)
+        })) {
+            Label("Start Dev Timer", systemImage: "timer")
+        }
     }
 }
 
