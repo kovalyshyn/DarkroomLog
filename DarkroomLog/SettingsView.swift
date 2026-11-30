@@ -90,7 +90,7 @@ struct SettingsView: View {
             } header: {
                 Text("Data")
             } footer: {
-                Text("Backup includes all sessions, prints, film rolls, equipment, and photos.")
+                Text("Backup includes all sessions, prints, film rolls, chemistry, equipment, and photos.")
                     .font(.caption)
             }
         }
@@ -136,7 +136,7 @@ struct SettingsView: View {
             }
             Button("Cancel", role: .cancel) { pendingRestoreURL = nil }
         } message: {
-            Text("All current sessions, prints, film rolls, and equipment will be replaced. This cannot be undone.")
+            Text("All current sessions, prints, film rolls, chemistry, and equipment will be replaced. This cannot be undone.")
         }
         .alert("Backup", isPresented: $showAlert) {
             Button("OK") {}
