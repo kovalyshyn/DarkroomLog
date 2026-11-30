@@ -6,6 +6,8 @@
 // v1.7:     + FilmDevStep (Film dev timer steps), TimerView progress bar
 // v1.8:     + FilmRoll.statusRaw, loadedAt, exposedAt, developingAt, developedAt, doneAt
 //           + FilmDevStep.agitationEnabled, agitationInitialSeconds, agitationIntervalSeconds, agitationDurationSeconds
+// v1.11:    one-time data migrations (no schema change): migrateDedupeEquipment,
+//           migrateSessionPaperToPrints, migrateRollLensToFrames
 //
 // SwiftData handles all lightweight migrations automatically
 // (adding tables/columns with defaults) without an explicit plan.
