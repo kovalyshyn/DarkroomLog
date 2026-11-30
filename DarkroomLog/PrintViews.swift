@@ -60,14 +60,7 @@ struct AddPrintView: View {
                     }
 
                     ForEach(exposureTimes.indices, id: \.self) { i in
-                        HStack {
-                            Text("Step \(i + 1)")
-                            Spacer()
-                            Text("\(exposureTimes[i]) sec")
-                                .foregroundStyle(.secondary)
-                            Stepper("", value: $exposureTimes[i], in: 1...3600)
-                                .labelsHidden()
-                        }
+                        ExposureStepRow(index: i, seconds: $exposureTimes[i])
                     }
                     .onDelete { exposureTimes.remove(atOffsets: $0) }
 
@@ -224,14 +217,7 @@ struct PrintDetailView: View {
                 }
 
                 ForEach(times.indices, id: \.self) { i in
-                    HStack {
-                        Text("Step \(i + 1)")
-                        Spacer()
-                        Text("\(times[i]) sec")
-                            .foregroundStyle(.secondary)
-                        Stepper("", value: $times[i], in: 1...3600)
-                            .labelsHidden()
-                    }
+                    ExposureStepRow(index: i, seconds: $times[i])
                 }
                 .onDelete { times.remove(atOffsets: $0) }
 

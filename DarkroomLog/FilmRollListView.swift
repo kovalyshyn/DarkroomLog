@@ -235,7 +235,7 @@ struct FilmRollDetailView: View {
                         NavigationLink(destination: PrintDetailView(print: p)) {
                             VStack(alignment: .leading, spacing: 2) {
                                 let times = p.exposureTimes
-                                let timeStr = times.isEmpty ? "\(p.exposureSeconds)s" : times.map { "\($0)s" }.joined(separator: " · ")
+                                let timeStr = times.isEmpty ? formatExposure(p.exposureSeconds) : formatExposures(times)
                                 Text(p.name.isEmpty ? timeStr : p.name)
                                     .font(.subheadline)
                                 HStack(spacing: 6) {

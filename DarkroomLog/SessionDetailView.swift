@@ -122,7 +122,7 @@ struct PrintRowView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 let times = print.exposureTimes
-                let timeStr = times.isEmpty ? "\(print.exposureSeconds) sec" : times.map { "\($0)s" }.joined(separator: " · ")
+                let timeStr = times.isEmpty ? formatExposure(print.exposureSeconds) : formatExposures(times)
                 HStack {
                     Text(print.name.isEmpty ? timeStr : print.name)
                         .font(.headline)
