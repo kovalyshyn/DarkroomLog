@@ -6,6 +6,7 @@ struct FilmRollListView: View {
     @Query(sort: \FilmRoll.date, order: .reverse) private var rolls: [FilmRoll]
 
     @State private var showAdd = false
+    @State private var editingRoll: FilmRoll?
     @State private var searchText = ""
 
     private var filteredRolls: [FilmRoll] {
@@ -26,8 +27,14 @@ struct FilmRollListView: View {
                     NavigationLink(destination: FilmRollDetailView(roll: roll)) {
                         FilmRollRow(roll: roll)
                     }
+                    .rowActions(RowActions(
+                        edit: { editingRoll = roll },
+                        duplicate: { context.insert(roll.duplicated()) },
+                        copyText: roll.copySummary,
+                        delete: { deleteRoll(roll, context: context) },
+                        confirmDelete: "Delete this roll?"
+                    ))
                 }
-                .onDelete(perform: deleteRolls)
             }
             .listStyle(.insetGrouped)
             .searchable(text: $searchText, prompt: "Name, film, camera…")
@@ -60,10 +67,9 @@ struct FilmRollListView: View {
         .sheet(isPresented: $showAdd) {
             FilmRollFormView()
         }
-    }
-
-    private func deleteRolls(at offsets: IndexSet) {
-        for i in offsets { deleteRoll(filteredRolls[i], context: context) }
+        .sheet(item: $editingRoll) { roll in
+            FilmRollFormView(roll: roll)
+        }
     }
 }
 
@@ -173,11 +179,11 @@ struct FilmRollDetailView: View {
                     }
                     .contentShape(Rectangle())
                     .onTapGesture { if !editMode.isEditing { editingStep = step } }
-                }
-                .onDelete { offsets in
-                    for step in offsets.map({ sortedSteps[$0] }) {
-                        roll.removeDevStep(step, context: context)
-                    }
+                    .rowActions(RowActions(
+                        edit: { editingStep = step },
+                        duplicate: { roll.insertDevStep(step.copy(), after: step, context: context) },
+                        delete: { roll.removeDevStep(step, context: context) }
+                    ))
                 }
                 .onMove { roll.moveDevSteps(fromOffsets: $0, toOffset: $1) }
 

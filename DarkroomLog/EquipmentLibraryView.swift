@@ -1,6 +1,5 @@
 import SwiftUI
 import SwiftData
-import UIKit
 
 // MARK: - Library root (category list)
 
@@ -45,6 +44,9 @@ struct EquipmentCategoryView: View {
     @State private var showingAdd = false
     @State private var editingItem: Equipment?
     @State private var editName = ""
+    @State private var showingDuplicateName = false
+
+    private var store: EquipmentStore { EquipmentStore(context: context) }
 
     private var items: [Equipment] {
         allEquipment.filter { $0.category == type.rawValue }.sorted { $0.name < $1.name }
@@ -53,33 +55,19 @@ struct EquipmentCategoryView: View {
     var body: some View {
         List {
             ForEach(items) { item in
-                Text(item.name)
-                    .contextMenu {
-                        Button {
-                            UIPasteboard.general.string = item.name
-                        } label: {
-                            Label("Copy", systemImage: "doc.on.doc")
-                        }
-                        Button {
-                            editingItem = item
-                            editName = item.name
-                        } label: {
-                            Label("Edit", systemImage: "pencil")
-                        }
-                    }
-                    .swipeActions(edge: .leading) {
-                        Button {
-                            editingItem = item
-                            editName = item.name
-                        } label: {
-                            Label("Edit", systemImage: "pencil")
-                        }
-                        .tint(.blue)
-                    }
-            }
-            .onDelete { offsets in
-                let list = items
-                for i in offsets { context.delete(list[i]) }
+                // No detail screen: tap = Edit (§8).
+                Button { startEditing(item) } label: {
+                    Text(item.name)
+                }
+                .foregroundStyle(.primary)
+                .rowActions(RowActions(
+                    edit: { startEditing(item) },
+                    duplicate: {
+                        if let copy = try? store.duplicate(item) { startEditing(copy) }
+                    },
+                    copyText: item.name,
+                    delete: { context.delete(item) }
+                ))
             }
         }
         .listStyle(.insetGrouped)
@@ -104,9 +92,11 @@ struct EquipmentCategoryView: View {
         .alert("New \(type.label)", isPresented: $showingAdd) {
             TextField("Name", text: $newName)
             Button("Add") {
-                let trimmed = newName.trimmingCharacters(in: .whitespaces)
-                guard !trimmed.isEmpty else { return }
-                context.insert(Equipment(name: trimmed, equipmentType: type))
+                do {
+                    try store.add(newName, type: type)
+                } catch EquipmentError.duplicate {
+                    showingDuplicateName = true
+                } catch {}
                 newName = ""
             }
             Button("Cancel", role: .cancel) { newName = "" }
@@ -117,12 +107,31 @@ struct EquipmentCategoryView: View {
         ) {
             TextField("Name", text: $editName)
             Button("Save") {
-                let trimmed = editName.trimmingCharacters(in: .whitespaces)
-                guard !trimmed.isEmpty else { return }
-                editingItem?.name = trimmed
+                if let item = editingItem {
+                    do {
+                        try store.rename(item, to: editName)
+                    } catch EquipmentError.duplicate {
+                        showingDuplicateName = true
+                    } catch {}
+                }
                 editingItem = nil
             }
             Button("Cancel", role: .cancel) { editingItem = nil }
+        }
+        .duplicateEquipmentNameAlert(isPresented: $showingDuplicateName)
+    }
+
+    private func startEditing(_ item: Equipment) {
+        editName = item.name
+        editingItem = item
+    }
+}
+
+extension View {
+    /// Shown when adding or renaming equipment would clash with an existing name (§7.2).
+    func duplicateEquipmentNameAlert(isPresented: Binding<Bool>) -> some View {
+        alert("An item with this name already exists", isPresented: isPresented) {
+            Button("OK", role: .cancel) {}
         }
     }
 }
@@ -139,6 +148,7 @@ struct EquipmentPickerView: View {
 
     @State private var newName = ""
     @State private var showingAdd = false
+    @State private var showingDuplicateName = false
 
     private var items: [Equipment] {
         allEquipment.filter { $0.category == type.rawValue }.sorted { $0.name < $1.name }
@@ -176,13 +186,6 @@ struct EquipmentPickerView: View {
                     }
                     .foregroundStyle(.primary)
                 }
-                .onDelete { offsets in
-                    let list = items
-                    for i in offsets {
-                        if selection == list[i].name { selection = "" }
-                        context.delete(list[i])
-                    }
-                }
             }
             .navigationTitle(type.pluralLabel)
             .navigationBarTitleDisplayMode(.inline)
@@ -199,15 +202,18 @@ struct EquipmentPickerView: View {
             .alert("New \(type.label)", isPresented: $showingAdd) {
                 TextField("Name", text: $newName)
                 Button("Add") {
-                    let trimmed = newName.trimmingCharacters(in: .whitespaces)
-                    guard !trimmed.isEmpty else { return }
-                    context.insert(Equipment(name: trimmed, equipmentType: type))
-                    selection = trimmed
+                    do {
+                        let item = try EquipmentStore(context: context).add(newName, type: type)
+                        selection = item.name
+                        dismiss()
+                    } catch EquipmentError.duplicate {
+                        showingDuplicateName = true
+                    } catch {}
                     newName = ""
-                    dismiss()
                 }
                 Button("Cancel", role: .cancel) { newName = "" }
             }
+            .duplicateEquipmentNameAlert(isPresented: $showingDuplicateName)
         }
     }
 }

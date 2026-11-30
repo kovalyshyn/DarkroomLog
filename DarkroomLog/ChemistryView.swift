@@ -8,6 +8,7 @@ struct ChemistryView: View {
     @Environment(\.modelContext) private var context
     @State private var searchText = ""
     @State private var showAddForm = false
+    @State private var editingBatch: ChemBatch?
 
     private var filtered: [ChemBatch] {
         guard !searchText.isEmpty else { return batches }
@@ -42,13 +43,14 @@ struct ChemistryView: View {
                         }
                         .tint(.orange)
                     }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        Button(role: .destructive) {
-                            context.delete(batch)
-                        } label: {
-                            Label("Delete", systemImage: "trash")
-                        }
-                    }
+                    .rowActions(RowActions(
+                        edit: { editingBatch = batch },
+                        duplicate: { context.insert(batch.duplicated()) },
+                        copyText: batch.copySummary,
+                        delete: { context.delete(batch) },
+                        confirmDelete: "Delete \(batch.name)?",
+                        swipeDuplicate: false
+                    ))
                 }
             }
             .listStyle(.insetGrouped)
@@ -75,6 +77,9 @@ struct ChemistryView: View {
         }
         .sheet(isPresented: $showAddForm) {
             ChemBatchFormSheet(batch: nil)
+        }
+        .sheet(item: $editingBatch) { batch in
+            ChemBatchFormSheet(batch: batch)
         }
     }
 }

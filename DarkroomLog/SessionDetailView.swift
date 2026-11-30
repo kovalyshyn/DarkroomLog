@@ -30,19 +30,17 @@ struct SessionDetailView: View {
 
             Section("Prints") {
                 ForEach(sortedPrints) { entry in
+                    // No Edit: the print screen itself edits live (§8 exception).
                     NavigationLink(destination: PrintDetailView(print: entry)) {
                         PrintRowView(print: entry)
                     }
-                    .swipeActions(edge: .leading) {
-                        Button {
-                            duplicatePrint(entry)
-                        } label: {
-                            Label("Duplicate", systemImage: "plus.square.on.square")
-                        }
-                        .tint(.indigo)
-                    }
+                    .rowActions(RowActions(
+                        duplicate: { duplicatePrint(entry) },
+                        copyText: entry.copySummary,
+                        delete: { context.delete(entry) },
+                        confirmDelete: "Delete this print?"
+                    ))
                 }
-                .onDelete(perform: deletePrints)
 
                 Button {
                     showAddPrint = true
@@ -68,7 +66,7 @@ struct SessionDetailView: View {
             AddPrintView(session: session)
         }
         .sheet(isPresented: $showEditSession) {
-            EditSessionView(session: session)
+            SessionFormView(session: session)
         }
     }
 
@@ -78,19 +76,8 @@ struct SessionDetailView: View {
             .font(.subheadline)
     }
 
-    private func deletePrints(at offsets: IndexSet) {
-        let sorted = sortedPrints
-        for index in offsets {
-            context.delete(sorted[index])
-        }
-    }
-
     private func duplicatePrint(_ original: Print) {
-        let copy = Print(exposureTimes: original.exposureTimes, notes: original.notes)
-        copy.name = original.name
-        copy.aperture = original.aperture
-        copy.rating = original.rating
-        copy.filmRoll = original.filmRoll
+        let copy = original.duplicated()
         copy.session = session
         session.prints.append(copy)
         context.insert(copy)

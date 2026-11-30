@@ -394,52 +394,6 @@ struct PrintDetailView: View {
     }
 }
 
-struct EditSessionView: View {
-    @Environment(\.dismiss) private var dismiss
-    @Bindable var session: Session
-
-    @State private var pickingEnlarger = false
-    @State private var pickingLens = false
-    @State private var pickingPaper = false
-    @State private var pickingDeveloper = false
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Session name") {
-                    TextField("Name", text: $session.name)
-                }
-                Section("Equipment") {
-                    EquipmentRow(label: "Enlarger",  value: session.enlarger)  { pickingEnlarger = true }
-                    EquipmentRow(label: "Lens",      value: session.lens)      { pickingLens = true }
-                    EquipmentRow(label: "Paper",     value: session.paper)     { pickingPaper = true }
-                    EquipmentRow(label: "Developer", value: session.developer) { pickingDeveloper = true }
-                }
-
-                Section("Comment") {
-                    TextField("Notes on the session…", text: $session.comment, axis: .vertical)
-                        .lineLimit(3...6)
-                }
-            }
-            .navigationTitle("Edit Session")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        session.name = session.name.trimmingCharacters(in: .whitespaces)
-                        session.comment = session.comment.trimmingCharacters(in: .whitespaces)
-                        dismiss()
-                    }
-                }
-            }
-            .sheet(isPresented: $pickingEnlarger)  { EquipmentPickerView(type: .enlarger,  selection: $session.enlarger) }
-            .sheet(isPresented: $pickingLens)      { EquipmentPickerView(type: .lens,      selection: $session.lens) }
-            .sheet(isPresented: $pickingPaper)     { EquipmentPickerView(type: .paper,     selection: $session.paper) }
-            .sheet(isPresented: $pickingDeveloper) { EquipmentPickerView(type: .developer, selection: $session.developer) }
-        }
-    }
-}
-
 // MARK: - Photo compression
 
 private func compressedPhotoData(_ image: UIImage, maxDimension: CGFloat = 1200, quality: CGFloat = 0.78) -> Data? {

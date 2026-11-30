@@ -6,6 +6,7 @@ struct SessionListView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Session.date, order: .reverse) private var sessions: [Session]
     @State private var showNewSession = false
+    @State private var editingSession: Session?
     @State private var washTimers: [WashTimer] = []
     @State private var searchText = ""
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -55,8 +56,14 @@ struct SessionListView: View {
                     NavigationLink(destination: SessionDetailView(session: session)) {
                         SessionRowView(session: session)
                     }
+                    .rowActions(RowActions(
+                        edit: { editingSession = session },
+                        duplicate: { context.insert(session.duplicated()) },
+                        copyText: session.copySummary,
+                        delete: { context.delete(session) },
+                        confirmDelete: deleteTitle(for: session)
+                    ))
                 }
-                .onDelete(perform: deleteSessions)
             }
             .searchable(text: $searchText, prompt: "Name, paper, developer…")
             .listStyle(.insetGrouped)
@@ -98,7 +105,10 @@ struct SessionListView: View {
             }
         }
         .sheet(isPresented: $showNewSession) {
-            NewSessionView()
+            SessionFormView()
+        }
+        .sheet(item: $editingSession) { session in
+            SessionFormView(session: session)
         }
     }
 
@@ -109,9 +119,12 @@ struct SessionListView: View {
         return String(format: "%d:%02d remaining", m, sec)
     }
 
-    private func deleteSessions(at offsets: IndexSet) {
-        for index in offsets {
-            context.delete(filteredSessions[index])
+    private func deleteTitle(for session: Session) -> String {
+        let n = session.prints.count
+        switch n {
+        case 0:  return "Delete this session?"
+        case 1:  return "Delete this session and its 1 print?"
+        default: return "Delete this session and its \(n) prints?"
         }
     }
 }
