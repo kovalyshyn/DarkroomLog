@@ -118,6 +118,8 @@ struct FilmRollDetailView: View {
     @State private var showSharePreview = false
     @State private var showAddStep = false
     @State private var editingStep: FilmDevStep? = nil
+    @State private var showCopySteps = false
+    @State private var copySource: FilmRoll? = nil
 
     private var linkedPrints: [Print] {
         allPrints
@@ -158,7 +160,7 @@ struct FilmRollDetailView: View {
                 }
             }
 
-            let sortedSteps = roll.devSteps.sorted(by: { $0.order < $1.order })
+            let sortedSteps = roll.sortedDevSteps
 
             Section("Development Steps") {
                 ForEach(Array(sortedSteps.enumerated()), id: \.element.persistentModelID) { i, step in
@@ -179,15 +181,18 @@ struct FilmRollDetailView: View {
                     .onTapGesture { editingStep = step }
                 }
                 .onDelete { offsets in
-                    for i in offsets {
-                        let step = sortedSteps[i]
-                        roll.devSteps.removeAll { $0.persistentModelID == step.persistentModelID }
-                        context.delete(step)
+                    for step in offsets.map({ sortedSteps[$0] }) {
+                        roll.removeDevStep(step, context: context)
                     }
                 }
+                .onMove { roll.moveDevSteps(fromOffsets: $0, toOffset: $1) }
 
                 Button { showAddStep = true } label: {
                     Label("Add Step", systemImage: "plus")
+                }
+
+                Button { showCopySteps = true } label: {
+                    Label("Copy steps from another roll…", systemImage: "doc.on.doc")
                 }
             }
 
@@ -278,16 +283,41 @@ struct FilmRollDetailView: View {
         }
         .sheet(isPresented: $showAddStep) {
             FilmDevStepFormView { name, seconds, agitation in
-                let step = FilmDevStep(name: name, seconds: seconds, order: roll.devSteps.count)
+                let step = FilmDevStep(name: name, seconds: seconds)
                 if let a = agitation {
                     step.agitationEnabled = true
                     step.agitationInitialSeconds = a.initialSeconds
                     step.agitationIntervalSeconds = a.intervalSeconds
                     step.agitationDurationSeconds = a.durationSeconds
                 }
-                context.insert(step)
-                roll.devSteps.append(step)
+                roll.appendDevStep(step, context: context)
             }
+        }
+        .sheet(isPresented: $showCopySteps) {
+            DevStepsSourcePickerView(excluding: roll) { source in
+                if roll.devSteps.isEmpty {
+                    roll.copyDevSteps(from: source, replace: false, context: context)
+                } else {
+                    copySource = source
+                }
+            }
+        }
+        .confirmationDialog(
+            "Copy steps",
+            isPresented: Binding(get: { copySource != nil }, set: { if !$0 { copySource = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Replace", role: .destructive) {
+                if let s = copySource { roll.copyDevSteps(from: s, replace: true, context: context) }
+                copySource = nil
+            }
+            Button("Append") {
+                if let s = copySource { roll.copyDevSteps(from: s, replace: false, context: context) }
+                copySource = nil
+            }
+            Button("Cancel", role: .cancel) { copySource = nil }
+        } message: {
+            Text("This roll already has development steps.")
         }
         .sheet(item: $editingStep) { step in
             FilmDevStepFormView(
@@ -748,6 +778,64 @@ struct FilmRollPickerView: View {
             }
             .searchable(text: $searchText, prompt: "Name, film, camera…")
             .navigationTitle("Film Roll")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Dev Steps Source Picker
+
+struct DevStepsSourcePickerView: View {
+    let excluding: FilmRoll
+    let onPick: (FilmRoll) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: \FilmRoll.date, order: .reverse) private var rolls: [FilmRoll]
+    @State private var searchText = ""
+
+    private var filtered: [FilmRoll] {
+        let withSteps = rolls.filter {
+            !$0.devSteps.isEmpty && $0.persistentModelID != excluding.persistentModelID
+        }
+        guard !searchText.isEmpty else { return withSteps }
+        let q = searchText.lowercased()
+        return withSteps.filter {
+            $0.name.lowercased().contains(q) ||
+            $0.film.lowercased().contains(q) ||
+            $0.camera.lowercased().contains(q) ||
+            $0.filmType.lowercased().contains(q)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(filtered) { roll in
+                    Button {
+                        onPick(roll)
+                        dismiss()
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(roll.name.isEmpty ? roll.film : roll.name)
+                            Text("\(roll.devSteps.count) steps")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .foregroundStyle(.primary)
+                }
+            }
+            .overlay {
+                if filtered.isEmpty {
+                    ContentUnavailableView("No rolls with steps", systemImage: "film")
+                }
+            }
+            .searchable(text: $searchText, prompt: "Name, film, camera…")
+            .navigationTitle("Copy Steps From")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
