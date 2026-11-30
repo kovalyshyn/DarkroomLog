@@ -13,46 +13,48 @@
 import Foundation
 import SwiftData
 
+/// Runs `body` at most once per `key`. The flag is set only if `body` completes
+/// without throwing, so a failed fetch/save is retried on the next launch.
+func runOnce(_ key: String, defaults: UserDefaults = .standard, _ body: () throws -> Void) {
+    guard !defaults.bool(forKey: key) else { return }
+    do {
+        try body()
+        defaults.set(true, forKey: key)
+    } catch {
+        print("Migration \(key) failed, will retry next launch: \(error)")
+    }
+}
+
 /// One-time migration: any FilmRoll with loadedAt == nil was created before v1.8
 /// (or restored from a pre-v1.8 backup) and should default to Done.
 ///
-/// Gated behind a UserDefaults flag so it runs exactly once. Running it on every
-/// launch would corrupt rolls created later with a non-`.loaded` status (their
-/// loadedAt is intentionally nil) by force-resetting them to Done.
-func migrateLegacyRollsToDone(context: ModelContext) {
-    let migratedKey = "didMigrateRollStatusV18"
-    guard !UserDefaults.standard.bool(forKey: migratedKey) else { return }
-
-    let descriptor = FetchDescriptor<FilmRoll>()
-    guard let rolls = try? context.fetch(descriptor) else { return }
-    var changed = false
-    for roll in rolls where roll.loadedAt == nil {
-        roll.statusRaw = FilmRollStatus.done.rawValue
-        roll.doneAt = roll.date
-        changed = true
+/// Gated by `runOnce` so it runs exactly once. Running it on every launch would
+/// corrupt rolls created later with a non-`.loaded` status (their loadedAt is
+/// intentionally nil) by force-resetting them to Done.
+func migrateLegacyRollsToDone(context: ModelContext, defaults: UserDefaults = .standard) {
+    runOnce("didMigrateRollStatusV18", defaults: defaults) {
+        let rolls = try context.fetch(FetchDescriptor<FilmRoll>())
+        for roll in rolls where roll.loadedAt == nil {
+            roll.statusRaw = FilmRollStatus.done.rawValue
+            roll.doneAt = roll.date
+        }
+        try context.save()
     }
-    if changed { try? context.save() }
-    UserDefaults.standard.set(true, forKey: migratedKey)
 }
 
 /// One-time migration: populate Print.exposureTimes (native [Int]) from the legacy
 /// CSV string (exposureTimesData) or the v1.0 single exposureSeconds.
-func migratePrintExposures(context: ModelContext) {
-    let migratedKey = "didMigratePrintExposuresToArray"
-    guard !UserDefaults.standard.bool(forKey: migratedKey) else { return }
-
-    let prints = (try? context.fetch(FetchDescriptor<Print>())) ?? []
-    var changed = false
-    for p in prints where p.exposureTimes.isEmpty {
-        let fromCSV = p.exposureTimesData.split(separator: ",").compactMap { Int($0) }
-        if !fromCSV.isEmpty {
-            p.exposureTimes = fromCSV
-            changed = true
-        } else if p.exposureSeconds > 0 {
-            p.exposureTimes = [p.exposureSeconds]
-            changed = true
+func migratePrintExposures(context: ModelContext, defaults: UserDefaults = .standard) {
+    runOnce("didMigratePrintExposuresToArray", defaults: defaults) {
+        let prints = try context.fetch(FetchDescriptor<Print>())
+        for p in prints where p.exposureTimes.isEmpty {
+            let fromCSV = p.exposureTimesData.split(separator: ",").compactMap { Int($0) }
+            if !fromCSV.isEmpty {
+                p.exposureTimes = fromCSV
+            } else if p.exposureSeconds > 0 {
+                p.exposureTimes = [p.exposureSeconds]
+            }
         }
+        try context.save()
     }
-    if changed { try? context.save() }
-    UserDefaults.standard.set(true, forKey: migratedKey)
 }
