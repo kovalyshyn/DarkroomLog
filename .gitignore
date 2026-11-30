@@ -38,3 +38,6 @@ Podfile.lock
 notes.txt
 CLAUDE.md
 mempalace.yaml
+
+# Local specs and plans
+docs/
