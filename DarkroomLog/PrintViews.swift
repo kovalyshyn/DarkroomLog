@@ -601,7 +601,7 @@ struct PrintShareCardView: View {
                     if !filmValue.isEmpty      { ShareCardRow(icon: DRIcon.film,      label: "Film",        value: filmValue,      metrics: m) }
                     if !roll.camera.isEmpty    { ShareCardRow(icon: DRIcon.camera,    label: "Camera",      value: roll.camera,    metrics: m) }
                     if !roll.uniqueLenses.isEmpty  { ShareCardRow(icon: DRIcon.lens, label: "Camera Lens", value: roll.uniqueLenses.joined(separator: " · "),  metrics: m) }
-                    if !roll.uniqueFilters.isEmpty { ShareCardRow(icon: DRIcon.lens, label: "Filters",     value: roll.uniqueFilters.joined(separator: " · "), metrics: m) }
+                    if !roll.uniqueFilters.isEmpty { ShareCardRow(icon: DRIcon.filter, label: "Filters",     value: roll.uniqueFilters.joined(separator: " · "), metrics: m) }
                     if !roll.developer.isEmpty { ShareCardRow(icon: DRIcon.developer, label: "Film Dev.",   value: roll.developer, metrics: m) }
                 }
             }

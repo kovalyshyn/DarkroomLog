@@ -470,7 +470,7 @@ struct FilmRollShareCardView: View {
                     ShareCardRow(icon: DRIcon.lens, label: "Lens", value: roll.uniqueLenses.joined(separator: " · "))
                 }
                 if !roll.uniqueFilters.isEmpty {
-                    ShareCardRow(icon: DRIcon.lens, label: "Filters", value: roll.uniqueFilters.joined(separator: " · "))
+                    ShareCardRow(icon: DRIcon.filter, label: "Filters", value: roll.uniqueFilters.joined(separator: " · "))
                 }
             }
             .padding(20)

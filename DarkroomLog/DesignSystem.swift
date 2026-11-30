@@ -14,6 +14,7 @@ enum DRSpacing {
 enum DRIcon {
     static let enlarger  = "viewfinder"
     static let lens      = "camera.aperture"
+    static let filter    = "camera.filters"
     static let paper     = "doc.plaintext"
     static let developer = "flask"        // chemistry / developer — was inconsistently "drop"
     static let film      = "film"
