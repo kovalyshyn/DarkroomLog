@@ -130,6 +130,12 @@ struct PrintRowView: View {
                         .foregroundStyle(.secondary)
                 }
 
+                if !print.paper.isEmpty && print.paper != print.session?.paper {
+                    Text(print.paper)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 Text(print.createdAt.formatted(date: .omitted, time: .shortened))
                     .font(.caption2)
                     .foregroundStyle(.tertiary)

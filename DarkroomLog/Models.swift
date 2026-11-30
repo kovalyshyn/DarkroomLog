@@ -104,6 +104,15 @@ class Session {
         self.comment = comment
         self.prints = []
     }
+
+    /// Paper to prefill for a new print: the most recent print's paper when set,
+    /// otherwise the session's default paper.
+    var paperForNewPrint: String {
+        if let last = prints.max(by: { $0.createdAt < $1.createdAt }), !last.paper.isEmpty {
+            return last.paper
+        }
+        return paper
+    }
 }
 
 @Model

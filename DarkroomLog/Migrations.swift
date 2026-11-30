@@ -67,3 +67,17 @@ func migrateDedupeEquipment(context: ModelContext, defaults: UserDefaults = .sta
         try context.save()
     }
 }
+
+/// One-time migration: paper became a per-print property (v1.11). Copies the
+/// session's paper into its prints that have none; later session edits don't touch them.
+func migrateSessionPaperToPrints(context: ModelContext, defaults: UserDefaults = .standard) {
+    runOnce("didCopySessionPaperToPrintsV111", defaults: defaults) {
+        let prints = try context.fetch(FetchDescriptor<Print>())
+        for p in prints where p.paper.isEmpty {
+            if let sessionPaper = p.session?.paper, !sessionPaper.isEmpty {
+                p.paper = sessionPaper
+            }
+        }
+        try context.save()
+    }
+}

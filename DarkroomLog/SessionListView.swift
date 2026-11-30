@@ -19,6 +19,7 @@ struct SessionListView: View {
             $0.enlarger.lowercased().contains(q) ||
             $0.lens.lowercased().contains(q) ||
             $0.paper.lowercased().contains(q) ||
+            $0.prints.contains { $0.paper.lowercased().contains(q) } ||
             $0.developer.lowercased().contains(q)
         }
     }

@@ -13,6 +13,8 @@ struct AddPrintView: View {
     @State private var pickingRoll = false
     @State private var exposureTimes: [Int] = [10]
     @State private var aperture: String = ""
+    @State private var paper: String = ""
+    @State private var pickingPaper = false
     @State private var rating: Int = 0
     @State private var notes: String = ""
     @State private var selectedPhoto: PhotosPickerItem?
@@ -30,6 +32,7 @@ struct AddPrintView: View {
                         Spacer()
                         StarRatingView(rating: $rating)
                     }
+                    EquipmentRow(label: "Paper", value: paper) { pickingPaper = true }
                 }
 
                 Section("Film Roll") {
@@ -128,6 +131,8 @@ struct AddPrintView: View {
             .sheet(isPresented: $pickingRoll) {
                 FilmRollPickerView(selection: $selectedRoll)
             }
+            .sheet(isPresented: $pickingPaper) { EquipmentPickerView(type: .paper, selection: $paper) }
+            .onAppear { paper = session.paperForNewPrint }
             .photosPicker(isPresented: $showLibraryPicker, selection: $selectedPhoto, matching: .images)
             .onChange(of: selectedPhoto) { _, newItem in
                 Task {
@@ -147,6 +152,7 @@ struct AddPrintView: View {
         let newPrint = Print(exposureTimes: exposureTimes, notes: notes.trimmingCharacters(in: .whitespaces))
         newPrint.name = printName.trimmingCharacters(in: .whitespaces)
         newPrint.aperture = aperture.trimmingCharacters(in: .whitespaces)
+        newPrint.paper = paper.trimmingCharacters(in: .whitespaces)
         newPrint.rating = rating
         newPrint.photoData = photoData
         newPrint.filmRoll = selectedRoll
@@ -164,6 +170,7 @@ struct PrintDetailView: View {
     @State private var showFullscreen = false
     @State private var showWashTimerPicker = false
     @State private var pickingRoll = false
+    @State private var pickingPaper = false
     @State private var showCamera = false
     @State private var showLibraryPicker = false
     @State private var times: [Int] = []
@@ -181,6 +188,7 @@ struct PrintDetailView: View {
                     Spacer()
                     StarRatingView(rating: $print.rating)
                 }
+                EquipmentRow(label: "Paper", value: print.paper) { pickingPaper = true }
             }
 
             Section("Film Roll") {
@@ -359,6 +367,7 @@ struct PrintDetailView: View {
                 }
             }
         }
+        .sheet(isPresented: $pickingPaper) { EquipmentPickerView(type: .paper, selection: $print.paper) }
         .sheet(isPresented: $pickingRoll) {
             FilmRollPickerView(selection: $print.filmRoll)
         }
@@ -575,11 +584,11 @@ struct PrintShareCardView: View {
             // Darkroom equipment from session
             let s = print.session
             let hasSession = (s?.enlarger.isEmpty == false) || (s?.lens.isEmpty == false) ||
-                             (s?.paper.isEmpty == false)    || (s?.developer.isEmpty == false)
+                             !print.paper.isEmpty           || (s?.developer.isEmpty == false)
             if hasSession {
                 if let v = s?.enlarger,  !v.isEmpty { ShareCardRow(icon: DRIcon.enlarger,  label: "Enlarger",  value: v, metrics: m) }
                 if let v = s?.lens,      !v.isEmpty { ShareCardRow(icon: DRIcon.lens,      label: "Lens",      value: v, metrics: m) }
-                if let v = s?.paper,     !v.isEmpty { ShareCardRow(icon: DRIcon.paper,     label: "Paper",     value: v, metrics: m) }
+                if !print.paper.isEmpty { ShareCardRow(icon: DRIcon.paper,     label: "Paper",     value: print.paper, metrics: m) }
                 if let v = s?.developer, !v.isEmpty { ShareCardRow(icon: DRIcon.developer, label: "Developer", value: v, metrics: m) }
             }
 
