@@ -38,6 +38,17 @@ struct FrameGroupTests {
         roll.frameGroups = [group(1, 2, "50mm", ""), group(3, 5, "35mm", "Orange")]
         let d = roll.newFrameGroupDefaults()
         #expect(d.from == 6 && d.to == 6 && d.lens == "35mm" && d.filter == "Orange")
+
+        // Only an "All frames" record (every migrated roll): keep its lens and filter, start at 1.
+        let migrated = FilmRoll()
+        migrated.frameGroups = [group(nil, nil, "50mm", "Yellow")]
+        let m = migrated.newFrameGroupDefaults()
+        #expect(m.from == 1 && m.to == 1 && m.lens == "50mm" && m.filter == "Yellow")
+
+        // A ranged record still wins over an "All frames" one.
+        migrated.frameGroups.append(group(1, 4, "35mm", ""))
+        let r = migrated.newFrameGroupDefaults()
+        #expect(r.from == 5 && r.to == 5 && r.lens == "35mm" && r.filter == "")
     }
 
     @Test func migrationCreatesAllFramesGroup() throws {

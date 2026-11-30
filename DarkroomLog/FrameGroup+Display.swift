@@ -38,11 +38,16 @@ extension FilmRoll {
     }
 
     /// Defaults for a new record: continue after the record with the greatest `toFrame`.
+    /// With only an "All frames" record (e.g. a migrated roll), take its lens and filter
+    /// and start at frame 1.
     func newFrameGroupDefaults() -> (from: Int, to: Int, lens: String, filter: String) {
         let last = frameGroups
             .filter { $0.toFrame != nil }
             .max { ($0.toFrame ?? 0) < ($1.toFrame ?? 0) }
-        guard let last, let to = last.toFrame else { return (1, 1, "", "") }
+        guard let last, let to = last.toFrame else {
+            let all = frameGroups.last { $0.isAllFrames }
+            return (1, 1, all?.lens ?? "", all?.filter ?? "")
+        }
         let next = min(to + 1, 99)
         return (next, next, last.lens, last.filter)
     }
