@@ -221,6 +221,8 @@ enum BackupManager {
     static func restore(_ backup: BackupData, context: ModelContext,
                         beforeSave: (() throws -> Void)? = nil) throws {
         guard backup.version <= currentVersion else { throw BackupError.newerVersion(backup.version) }
+        // Commit edits made before the restore, so a rollback undoes only the restore.
+        if context.hasChanges { try context.save() }
         do {
             try replaceAll(with: backup, context: context)
             try beforeSave?()

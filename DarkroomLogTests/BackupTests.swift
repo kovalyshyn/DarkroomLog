@@ -429,4 +429,22 @@ struct BackupTests {
         #expect(sessionsBeforeSave == ["S1"])
         try expectExistingIntact(context)
     }
+
+    @Test func failedRestoreKeepsEditsMadeBeforeIt() throws {
+        let context = try makeTestContext()
+        try seedExisting(context)
+        let session = try #require(all(Session.self, in: context).first)
+        session.name = "Edited"   // pending, not saved yet (autosave has not run)
+        #expect(context.hasChanges)
+        let backup = try BackupManager.decode(Data(Self.v2Sample.utf8))
+
+        #expect(throws: Boom.self) {
+            try BackupManager.restore(backup, context: context, beforeSave: { throw Boom() })
+        }
+        // The rollback undid only the restore, not the edit made before it.
+        #expect(try all(Session.self, in: context).map(\.name) == ["Edited"])
+        #expect(try all(Print.self, in: context).count == 1)
+        #expect(try all(FilmRoll.self, in: context).map(\.name) == ["My roll"])
+        #expect(!context.hasChanges)
+    }
 }
