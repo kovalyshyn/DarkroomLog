@@ -294,3 +294,9 @@ class Print {
         self.createdAt = Date()
     }
 }
+
+/// Every persisted model — the single list shared by the app container and test containers.
+enum AppSchema {
+    static let models: [any PersistentModel.Type] =
+        [Session.self, Print.self, Equipment.self, FilmRoll.self, ChemBatch.self, FilmDevStep.self]
+}

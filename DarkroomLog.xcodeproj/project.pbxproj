@@ -6,8 +6,19 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXContainerItemProxy section */
+		74542D402F7877EA00B43A71 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 74542D192F7877EA00B43A71 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 74542D202F7877EA00B43A71;
+			remoteInfo = DarkroomLog;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		74542D212F7877EA00B43A71 /* DarkroomLog.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DarkroomLog.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		74542D3A2F7877EA00B43A71 /* DarkroomLogTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DarkroomLogTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -16,10 +27,22 @@
 			path = DarkroomLog;
 			sourceTree = "<group>";
 		};
+		74542D3B2F7877EA00B43A71 /* DarkroomLogTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = DarkroomLogTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		74542D1E2F7877EA00B43A71 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		74542D3D2F7877EA00B43A71 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -33,6 +56,7 @@
 			isa = PBXGroup;
 			children = (
 				74542D232F7877EA00B43A71 /* DarkroomLog */,
+				74542D3B2F7877EA00B43A71 /* DarkroomLogTests */,
 				74542D222F7877EA00B43A71 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -41,6 +65,7 @@
 			isa = PBXGroup;
 			children = (
 				74542D212F7877EA00B43A71 /* DarkroomLog.app */,
+				74542D3A2F7877EA00B43A71 /* DarkroomLogTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -70,6 +95,29 @@
 			productReference = 74542D212F7877EA00B43A71 /* DarkroomLog.app */;
 			productType = "com.apple.product-type.application";
 		};
+		74542D3F2F7877EA00B43A71 /* DarkroomLogTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 74542D442F7877EA00B43A71 /* Build configuration list for PBXNativeTarget "DarkroomLogTests" */;
+			buildPhases = (
+				74542D3C2F7877EA00B43A71 /* Sources */,
+				74542D3D2F7877EA00B43A71 /* Frameworks */,
+				74542D3E2F7877EA00B43A71 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				74542D412F7877EA00B43A71 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				74542D3B2F7877EA00B43A71 /* DarkroomLogTests */,
+			);
+			name = DarkroomLogTests;
+			packageProductDependencies = (
+			);
+			productName = DarkroomLogTests;
+			productReference = 74542D3A2F7877EA00B43A71 /* DarkroomLogTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -83,6 +131,10 @@
 					74542D202F7877EA00B43A71 = {
 						CreatedOnToolsVersion = 26.3;
 						LastSwiftMigration = 2630;
+					};
+					74542D3F2F7877EA00B43A71 = {
+						CreatedOnToolsVersion = 26.3;
+						TestTargetID = 74542D202F7877EA00B43A71;
 					};
 				};
 			};
@@ -101,12 +153,20 @@
 			projectRoot = "";
 			targets = (
 				74542D202F7877EA00B43A71 /* DarkroomLog */,
+				74542D3F2F7877EA00B43A71 /* DarkroomLogTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		74542D1F2F7877EA00B43A71 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		74542D3E2F7877EA00B43A71 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -123,7 +183,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		74542D3C2F7877EA00B43A71 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		74542D412F7877EA00B43A71 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 74542D202F7877EA00B43A71 /* DarkroomLog */;
+			targetProxy = 74542D402F7877EA00B43A71 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		74542D2A2F7877EC00B43A71 /* Debug */ = {
@@ -330,6 +405,50 @@
 			};
 			name = Release;
 		};
+		74542D422F7877EA00B43A71 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = K5Z3VDH6Z7;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				MARKETING_VERSION = 1.10;
+				PRODUCT_BUNDLE_IDENTIFIER = ua.webitel.DarkroomLogTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DarkroomLog.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/DarkroomLog";
+			};
+			name = Debug;
+		};
+		74542D432F7877EA00B43A71 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = K5Z3VDH6Z7;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				MARKETING_VERSION = 1.10;
+				PRODUCT_BUNDLE_IDENTIFIER = ua.webitel.DarkroomLogTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DarkroomLog.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/DarkroomLog";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -347,6 +466,15 @@
 			buildConfigurations = (
 				74542D2D2F7877EC00B43A71 /* Debug */,
 				74542D2E2F7877EC00B43A71 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		74542D442F7877EA00B43A71 /* Build configuration list for PBXNativeTarget "DarkroomLogTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				74542D422F7877EA00B43A71 /* Debug */,
+				74542D432F7877EA00B43A71 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

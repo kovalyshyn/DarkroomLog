@@ -9,8 +9,7 @@ private final class AppModel {
     let storeLoadFailed: Bool
 
     init() {
-        let models: [any PersistentModel.Type] =
-            [Session.self, Print.self, Equipment.self, FilmRoll.self, ChemBatch.self, FilmDevStep.self]
+        let models = AppSchema.models
         do {
             container = try ModelContainer(for: Schema(models))
             storeLoadFailed = false
