@@ -45,6 +45,21 @@ struct MeterMathTests {
         #expect(MeterMath.apertures.map(\.label) == ["f/1", "f/1.4", "f/2", "f/2.8", "f/4", "f/5.6", "f/8", "f/11", "f/16", "f/22", "f/32"])
     }
 
+    @Test func calibrationLabel() {
+        #expect(MeterMath.calibrationLabel(0) == "0.0 EV")
+        #expect(MeterMath.calibrationLabel(-0.4) == "−0.4 EV")
+        #expect(MeterMath.calibrationLabel(1.25) == "+1.3 EV")
+        #expect(MeterMath.calibrationLabel(-0.04) == "0.0 EV")
+    }
+
+    @Test func calibrationIsRoundedAndClamped() {
+        #expect(MeterMath.normalizedCalibration(0.1 + 0.2) == 0.3)
+        #expect(MeterMath.normalizedCalibration(-0.30000000000000004) == -0.3)
+        #expect(MeterMath.normalizedCalibration(3.4) == 3.0)
+        #expect(MeterMath.normalizedCalibration(-9) == -3.0)
+        #expect(MeterMath.normalizedCalibration(.nan) == 0)
+    }
+
     @Test func averageAndSpread() {
         #expect(MeterMath.average([]) == nil)
         #expect(MeterMath.average([10, 12]) == 11)

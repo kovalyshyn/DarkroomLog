@@ -27,6 +27,7 @@ struct BackupFileDocument: FileDocument {
 struct SettingsView: View {
     @AppStorage("metronomeEnabled") private var metronomeEnabled: Bool = true
     @AppStorage("forceDarkMode") private var forceDarkMode: Bool = false
+    @AppStorage("meterCalibrationEV") private var meterCalibration: Double = 0
 
     @Environment(\.modelContext) private var context
     @Query private var sessions: [Session]
@@ -55,6 +56,18 @@ struct SettingsView: View {
 
             Section("Wash Timer") {
                 Text("Wash timer notification volume follows your device's ringer volume.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Meter") {
+                Stepper(value: Binding(
+                    get: { MeterMath.normalizedCalibration(meterCalibration) },
+                    set: { meterCalibration = MeterMath.normalizedCalibration($0) }
+                ), in: MeterMath.calibrationRange, step: 0.1) {
+                    LabeledContent("Calibration", value: MeterMath.calibrationLabel(meterCalibration))
+                }
+                Text("Point both meters at an evenly lit surface and adjust until readings match.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

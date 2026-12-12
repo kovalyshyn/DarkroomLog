@@ -60,6 +60,21 @@ nonisolated enum MeterMath {
         return s == 0 ? "\(m)m" : "\(m)m \(s)s"
     }
 
+    static let calibrationRange: ClosedRange<Double> = -3...3
+
+    /// Calibration snapped to 0.1 EV and kept inside ±3 EV; stepping in 0.1 would otherwise drift (0.1 + 0.2 ≠ 0.3).
+    static func normalizedCalibration(_ value: Double) -> Double {
+        guard value.isFinite else { return 0 }
+        let snapped = (value * 10).rounded() / 10
+        return min(calibrationRange.upperBound, max(calibrationRange.lowerBound, snapped))
+    }
+
+    static func calibrationLabel(_ value: Double) -> String {
+        let v = normalizedCalibration(value)
+        if v == 0 { return "0.0 EV" }
+        return (v > 0 ? "+" : "−") + String(format: "%.1f EV", abs(v))
+    }
+
     static func average(_ evs: [Double]) -> Double? {
         evs.isEmpty ? nil : evs.reduce(0, +) / Double(evs.count)
     }
