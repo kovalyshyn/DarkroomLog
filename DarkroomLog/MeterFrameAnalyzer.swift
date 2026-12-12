@@ -1,0 +1,120 @@
+import CoreGraphics
+import Foundation
+
+/// The camera's own exposure for one frame.
+nonisolated struct FrameExposure: Sendable {
+    let aperture: Double
+    let duration: Double
+    let iso: Double
+    /// The camera has run out of ISO and shutter time: it cannot expose any brighter.
+    let atLimit: Bool
+}
+
+/// One analysed video frame: the spot circle and the 37 zone cells.
+nonisolated struct MeterFrame: Sendable {
+    let spot: CellReading
+    let cells: [CellReading]
+    let exposureAtLimit: Bool
+}
+
+nonisolated enum MeterTuning {
+    /// Spot circle diameter as a fraction of the frame's short side.
+    static let spotDiameterFraction = 0.06
+    /// Starting thresholds on the 8-bit luma code; to be refined on a real device.
+    static let clipHighCode: UInt8 = 250
+    static let clipLowCode: UInt8 = 12
+    /// A cell counts as clipped when this share of its pixels is past a threshold.
+    static let clippedShare = 0.5
+    /// Floor applied before log2 so a black frame stays finite.
+    static let minLuminance = 1e-4
+}
+
+nonisolated enum FrameAnalyzer {
+    /// Samples per side of the analysed square for the zone cells.
+    private static let gridSamples = 160
+
+    /// Luma code → linear luminance.
+    private static let linearTable: [Double] = (0...255).map { MeterMath.linear(fromRec709: Double($0) / 255) }
+
+    /// Cell index for each sample of the square; -1 outside the preview circle.
+    private static let cellMap: [Int8] = {
+        var map = [Int8](repeating: -1, count: gridSamples * gridSamples)
+        for j in 0..<gridSamples {
+            for i in 0..<gridSamples {
+                let p = CGPoint(x: (CGFloat(i) + 0.5) / CGFloat(gridSamples) * 2 - 1,
+                                y: (CGFloat(j) + 0.5) / CGFloat(gridSamples) * 2 - 1)
+                if let index = HexGrid.cellIndex(at: p) { map[j * gridSamples + i] = Int8(index) }
+            }
+        }
+        return map
+    }()
+
+    private struct Accumulator {
+        var sum = 0.0
+        var count = 0
+        var high = 0
+        var low = 0
+
+        mutating func add(_ code: UInt8) {
+            sum += FrameAnalyzer.linearTable[Int(code)]
+            count += 1
+            if code >= MeterTuning.clipHighCode { high += 1 }
+            if code <= MeterTuning.clipLowCode { low += 1 }
+        }
+
+        func reading(cameraEV100: Double) -> CellReading {
+            guard count > 0 else {
+                return CellReading(ev100: MeterMath.sceneEV100(cameraEV100: cameraEV100, luminance: MeterTuning.minLuminance),
+                                   luminance: 0, clippedHigh: false, clippedLow: true)
+            }
+            let mean = sum / Double(count)
+            let n = Double(count)
+            return CellReading(
+                ev100: MeterMath.sceneEV100(cameraEV100: cameraEV100, luminance: max(mean, MeterTuning.minLuminance)),
+                luminance: mean,
+                clippedHigh: Double(high) / n >= MeterTuning.clippedShare,
+                clippedLow: Double(low) / n >= MeterTuning.clippedShare)
+        }
+    }
+
+    /// `luma` is a full-range Y plane (0…255), rows `bytesPerRow` apart, already oriented like the screen.
+    /// The analysed area is the centred square on the short side; its inscribed circle is the round preview.
+    static func analyze(luma: UnsafeBufferPointer<UInt8>, width: Int, height: Int, bytesPerRow: Int,
+                        exposure: FrameExposure) -> MeterFrame {
+        let cameraEV = MeterMath.cameraEV100(aperture: exposure.aperture, duration: exposure.duration, iso: exposure.iso)
+        let side = min(width, height)
+        let x0 = (width - side) / 2
+        let y0 = (height - side) / 2
+
+        var cells = [Accumulator](repeating: Accumulator(), count: HexGrid.centers.count)
+        if side > 0, luma.count >= (y0 + side - 1) * bytesPerRow + x0 + side {
+            let n = gridSamples
+            for j in 0..<n {
+                let y = y0 + min(side - 1, (2 * j + 1) * side / (2 * n))
+                for i in 0..<n {
+                    let cell = cellMap[j * n + i]
+                    if cell < 0 { continue }
+                    let x = x0 + min(side - 1, (2 * i + 1) * side / (2 * n))
+                    cells[Int(cell)].add(luma[y * bytesPerRow + x])
+                }
+            }
+        }
+
+        var spot = Accumulator()
+        if side > 0, luma.count >= (y0 + side - 1) * bytesPerRow + x0 + side {
+            let radius = Double(side) * MeterTuning.spotDiameterFraction / 2
+            let cx = Double(width) / 2, cy = Double(height) / 2
+            let r = Int(radius.rounded(.up))
+            for y in max(0, Int(cy) - r)...min(height - 1, Int(cy) + r) {
+                for x in max(0, Int(cx) - r)...min(width - 1, Int(cx) + r) {
+                    let dx = Double(x) + 0.5 - cx, dy = Double(y) + 0.5 - cy
+                    if dx * dx + dy * dy <= radius * radius { spot.add(luma[y * bytesPerRow + x]) }
+                }
+            }
+        }
+
+        return MeterFrame(spot: spot.reading(cameraEV100: cameraEV),
+                          cells: cells.map { $0.reading(cameraEV100: cameraEV) },
+                          exposureAtLimit: exposure.atLimit)
+    }
+}
