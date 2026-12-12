@@ -20,6 +20,7 @@ enum DRIcon {
     static let film      = "film"
     static let camera    = "camera"
     static let prints    = "photo.stack"
+    static let meter     = "camera.metering.spot"
 }
 
 // MARK: - Darkroom timer palette (full-screen red safelight mode)

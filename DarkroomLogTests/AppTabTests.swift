@@ -8,6 +8,10 @@ struct AppTabTests {
         #expect(AppTab.resolve("chemistry") == .chemistry)
     }
 
+    @Test func resolvesMeter() {
+        #expect(AppTab.resolve("meter") == .meter)
+    }
+
     @Test func unknownFallsBackToDarkroom() {
         #expect(AppTab.resolve("junk") == .darkroom)
         #expect(AppTab.resolve("") == .darkroom)

@@ -32,6 +32,9 @@ private final class AppModel {
 struct DarkroomLogApp: App {
     @State private var appModel = AppModel()
     @State private var showStoreError = false
+    /// Owned here so meter readings survive tab switches; they are never written to disk.
+    @State private var meterStore = MeterStore()
+    @State private var meterCamera = MeterCamera()
     @AppStorage("forceDarkMode") private var forceDarkMode: Bool = false
 
     @AppStorage("selectedTab") private var selectedTabRaw: String = AppTab.darkroom.rawValue
@@ -58,6 +61,9 @@ struct DarkroomLogApp: App {
                 }
                 Tab("Chemistry", systemImage: "flask", value: AppTab.chemistry) {
                     ChemistryView()
+                }
+                Tab("Meter", systemImage: DRIcon.meter, value: AppTab.meter) {
+                    MeterView(store: meterStore, camera: meterCamera)
                 }
             }
             .preferredColorScheme(forceDarkMode ? .dark : nil)

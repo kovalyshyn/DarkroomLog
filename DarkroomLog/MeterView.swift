@@ -1,0 +1,292 @@
+import SwiftUI
+import UIKit
+
+/// Spot meter tab: round live preview, Measure (button or volume keys), exposure pairs,
+/// a ten-reading memory with AVG, and a live zone map.
+struct MeterView: View {
+    @Bindable var store: MeterStore
+    let camera: MeterCamera
+
+    @AppStorage("meterISO") private var iso: Int = 400
+    @AppStorage("meterCalibrationEV") private var calibration: Double = 0
+    @AppStorage("selectedTab") private var selectedTabRaw: String = AppTab.darkroom.rawValue
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
+
+    @State private var isOnScreen = false
+    /// LOW / OVER shown in place of the EV until the next measurement.
+    @State private var warning: String?
+    @State private var memoryFullHint = false
+
+    private static let previewSize: CGFloat = 300
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: DRSpacing.m) {
+                    controls
+                    preview
+                    readout
+                    pairStrip
+                    memory
+                }
+                .padding(.horizontal, DRSpacing.l)
+                .padding(.vertical, DRSpacing.m)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .safeAreaInset(edge: .bottom) { measureButton }
+            .navigationTitle("Meter")
+            .navigationBarTitleDisplayMode(.inline)
+            .darkroomOverflowMenu()
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { isoMenu }
+            }
+        }
+        .onAppear {
+            isOnScreen = true
+            syncCamera()
+        }
+        .onDisappear {
+            isOnScreen = false
+            syncCamera()
+        }
+        .onChange(of: scenePhase) { _, _ in syncCamera() }
+        .onChange(of: selectedTabRaw) { _, _ in syncCamera() }
+    }
+
+    // MARK: - Camera lifecycle
+
+    /// The camera runs only while this tab is the one on screen and the app is active.
+    private func syncCamera() {
+        let shouldRun = isOnScreen && scenePhase == .active && AppTab.resolve(selectedTabRaw) == .meter
+        if shouldRun {
+            Task { await camera.start() }
+        } else {
+            camera.stop()
+        }
+    }
+
+    // MARK: - Measuring
+
+    private func measure() {
+        guard store.beginMeasure() else { return }
+        Task {
+            let result = store.finishMeasure(await camera.captureFrames())
+            warning = nil
+            memoryFullHint = false
+            switch result {
+            case .stored:
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            case .memoryFull:
+                memoryFullHint = true
+                UINotificationFeedbackGenerator().notificationOccurred(.error)
+            case .low:
+                warning = "LOW"
+                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            case .over:
+                warning = "OVER"
+                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            case .noFrame:
+                break
+            }
+        }
+    }
+
+    private var shownFilmEV: Double? {
+        store.displayedEV100.map { MeterMath.filmEV(ev100: $0, iso: iso, calibration: calibration) }
+    }
+
+    private func evText(_ ev: Double) -> String {
+        String(format: "%.1f", ev)
+    }
+
+    // MARK: - Sections
+
+    private var isoMenu: some View {
+        Menu {
+            Picker("ISO", selection: $iso) {
+                ForEach(MeterMath.isoSeries, id: \.self) { Text("\($0)").tag($0) }
+            }
+        } label: {
+            Text("ISO \(iso)")
+                .font(.headline.monospacedDigit())
+        }
+        .accessibilityLabel("Film ISO \(iso)")
+    }
+
+    private var controls: some View {
+        HStack(spacing: DRSpacing.m) {
+            Picker("Mode", selection: $store.mode) {
+                Text("Spot").tag(MeterMode.spot)
+                Text("Zones").tag(MeterMode.zones)
+            }
+            .pickerStyle(.segmented)
+            if camera.lenses.count > 1 {
+                Picker("Lens", selection: Binding(
+                    get: { camera.selectedLensID ?? "" },
+                    set: { camera.selectLens($0) }
+                )) {
+                    ForEach(camera.lenses) { Text($0.label).tag($0.id) }
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+            }
+            if let angle = camera.spotAngleDegrees {
+                Text(angle < 1.5 ? String(format: "≈%.1f°", angle) : "≈\(Int(angle.rounded()))°")
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Spot angle about \(String(format: "%.1f", angle)) degrees")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var preview: some View {
+        ZStack {
+            Circle().fill(Color.black)
+            switch camera.state {
+            case .denied:
+                VStack(spacing: DRSpacing.m) {
+                    Text("Camera access is needed to measure light.")
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.white)
+                    Button("Open Settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+                .padding(DRSpacing.xl * 2)
+            case .unavailable:
+                Text("Camera not available on this device.")
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.white)
+                    .padding(DRSpacing.xl * 2)
+            case .idle, .running:
+                MeterPreview(session: camera.session,
+                             onCaptureEvent: measure,
+                             onRotationAngle: { camera.setRotationAngle($0) })
+                    .clipShape(Circle())
+                spotMarker
+            }
+        }
+        .frame(width: Self.previewSize, height: Self.previewSize)
+        .accessibilityElement(children: .contain)
+    }
+
+    /// The measured circle: 6 % of the preview's diameter, the same fraction the analyser uses.
+    private var spotMarker: some View {
+        let diameter = Self.previewSize * MeterTuning.spotDiameterFraction
+        return Circle()
+            .strokeBorder(Color.white, lineWidth: 1.5)
+            .background(Circle().strokeBorder(Color.black.opacity(0.6), lineWidth: 3))
+            .frame(width: diameter, height: diameter)
+            .accessibilityHidden(true)
+    }
+
+    private var readout: some View {
+        Group {
+            if let warning {
+                Text(warning).foregroundStyle(.orange)
+            } else if let ev = shownFilmEV {
+                Text("EV \(evText(ev))")
+            } else {
+                Text("EV —").foregroundStyle(.secondary)
+            }
+        }
+        .font(.system(size: 34, weight: .semibold, design: .rounded).monospacedDigit())
+        .accessibilityLabel(warning ?? shownFilmEV.map { "EV \(evText($0))" } ?? "No reading")
+    }
+
+    private var pairStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 0) {
+                ForEach(MeterMath.apertures, id: \.label) { aperture in
+                    VStack(spacing: DRSpacing.xs) {
+                        Text(aperture.label)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Text(shutterText(for: aperture.value))
+                            .font(.title3.weight(.medium).monospacedDigit())
+                    }
+                    .frame(width: 76)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .defaultScrollAnchor(.center)   // f/5.6 is the middle of the series
+    }
+
+    private func shutterText(for aperture: Double) -> String {
+        guard warning == nil, let ev = shownFilmEV else { return "—" }
+        return MeterMath.shutterLabel(seconds: MeterMath.shutterSeconds(aperture: aperture, filmEV: ev))
+    }
+
+    private var memory: some View {
+        VStack(alignment: .leading, spacing: DRSpacing.s) {
+            memoryRow
+            HStack {
+                if let spread = store.spread {
+                    Text("Δ \(evText(spread)) EV")
+                        .font(.subheadline.monospacedDigit())
+                        .accessibilityLabel("Spread \(evText(spread)) EV")
+                }
+                Spacer()
+                Button("AVG") { store.toggleAverage() }
+                    .buttonStyle(.bordered)
+                    .tint(store.showingAverage ? .accentColor : .secondary)
+                    .disabled(!store.canAverage)
+                    .accessibilityLabel("Average")
+                    .accessibilityAddTraits(store.showingAverage ? .isSelected : [])
+                Button("Clear") {
+                    store.clear()
+                    warning = nil
+                    memoryFullHint = false
+                }
+                .buttonStyle(.bordered)
+                .disabled(store.readings.isEmpty)
+            }
+            if memoryFullHint {
+                Text("Memory full — Clear to continue")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
+        }
+    }
+
+    private var memoryRow: some View {
+        ScrollViewReader { proxy in
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: DRSpacing.m) {
+                Text("\(store.readings.count)/\(MeterStore.capacity):")
+                    .foregroundStyle(.secondary)
+                ForEach(Array(store.readings.enumerated()), id: \.offset) { index, ev100 in
+                    let isLast = index == store.readings.count - 1
+                    Text(evText(MeterMath.filmEV(ev100: ev100, iso: iso, calibration: calibration)))
+                        .fontWeight(isLast && !store.showingAverage ? .bold : .regular)
+                        .foregroundStyle(isLast && !store.showingAverage ? .primary : .secondary)
+                }
+            }
+            .font(.subheadline.monospacedDigit())
+            .id("readings")
+        }
+        // Keep the newest reading in view once the row outgrows the screen.
+        .onChange(of: store.readings.count) { _, _ in
+            proxy.scrollTo("readings", anchor: .trailing)
+        }
+        }
+    }
+
+    private var measureButton: some View {
+        Button(action: measure) {
+            Text("MEASURE")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, DRSpacing.s)
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(camera.state != .running || store.isMeasuring)
+        .padding(.horizontal, DRSpacing.l)
+        .padding(.vertical, DRSpacing.s)
+        .background(.bar)
+    }
+}
