@@ -33,6 +33,7 @@ final class MeterStore {
         isMeasuring = false
         guard let last = frames.last else { return .noFrame }
         if last.spot.clippedHigh { return .over }
+        if last.spot.clippedLow { return .low }
         if last.exposureAtLimit && last.spot.luminance < Self.lowLuminance { return .low }
         if readings.count >= Self.capacity { return .memoryFull }
         guard let ev = MeterMath.average(frames.map(\.spot.ev100)), ev.isFinite else { return .noFrame }

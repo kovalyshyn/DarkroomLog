@@ -25,6 +25,8 @@ final class MeterCamera {
     @ObservationIgnored private let pipeline = MeterCapturePipeline()
     @ObservationIgnored private var wantsRunning = false
     @ObservationIgnored private var isStarting = false
+    /// Bumped by every stop(), so a start that was overtaken by stop-then-start knows to start the session again.
+    @ObservationIgnored private var stopGeneration = 0
 
     var session: AVCaptureSession { pipeline.session }
 
@@ -55,12 +57,18 @@ final class MeterCamera {
             return
         }
 
-        guard let setup = await pipeline.start(lensID: selectedLensID) else {
-            state = .unavailable
-            return
-        }
+        var setup: MeterCapturePipeline.Setup?
+        var generation: Int
+        repeat {
+            generation = stopGeneration
+            setup = await pipeline.start(lensID: selectedLensID)
+        } while wantsRunning && generation != stopGeneration
         guard wantsRunning else {
             pipeline.stop()
+            return
+        }
+        guard let setup else {
+            state = .unavailable
             return
         }
         apply(setup)
@@ -69,6 +77,7 @@ final class MeterCamera {
 
     func stop() {
         wantsRunning = false
+        stopGeneration += 1
         latestFrame = nil
         if state == .running { state = .idle }
         pipeline.stop()
@@ -221,8 +230,9 @@ nonisolated final class MeterCapturePipeline: NSObject, AVCaptureVideoDataOutput
         session.commitConfiguration()
 
         device = chosen
-        configureExposure(chosen)
         if !session.isRunning { session.startRunning() }
+        // After startRunning: starting a preset-based session may reset frame durations set earlier.
+        configureExposure(chosen)
 
         let wideFOV = Double(wide.activeFormat.videoFieldOfView)
         let lenses = discovered.map { lens in
@@ -239,6 +249,10 @@ nonisolated final class MeterCapturePipeline: NSObject, AVCaptureVideoDataOutput
         if device.activeFormat.isVideoHDRSupported {
             device.automaticallyAdjustsVideoHDREnabled = false
             device.isVideoHDREnabled = false
+        }
+        // Local tone mapping makes an area's brightness depend on its surroundings, which no calibration can undo.
+        if device.activeFormat.isGlobalToneMappingSupported {
+            device.isGlobalToneMappingEnabled = true
         }
         if device.isExposurePointOfInterestSupported {
             device.exposurePointOfInterest = CGPoint(x: 0.5, y: 0.5)
@@ -337,9 +351,16 @@ nonisolated final class MeterCapturePipeline: NSObject, AVCaptureVideoDataOutput
         }
         guard aperture > 0, duration > 0, duration.isFinite, iso > 0 else { return nil }
 
+        // The limit check uses the device's own ISO: frame metadata may not be on the same scale as maxISO.
         let maxISO = Double(device.activeFormat.maxISO)
-        let maxDuration = min(device.activeVideoMaxFrameDuration.seconds, device.activeFormat.maxExposureDuration.seconds)
-        let atLimit = iso >= 0.95 * maxISO && maxDuration.isFinite && duration >= 0.95 * maxDuration
+        let caps = [device.activeVideoMaxFrameDuration.seconds, device.activeFormat.maxExposureDuration.seconds,
+                    device.activeMaxExposureDuration.seconds].filter { $0.isFinite && $0 > 0 }
+        let atLimit: Bool
+        if let maxDuration = caps.min() {
+            atLimit = Double(device.iso) >= 0.95 * maxISO && device.exposureDuration.seconds >= 0.95 * maxDuration
+        } else {
+            atLimit = false
+        }
         return FrameExposure(aperture: aperture, duration: duration, iso: iso, atLimit: atLimit)
     }
 }

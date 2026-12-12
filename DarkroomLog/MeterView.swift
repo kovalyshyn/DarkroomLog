@@ -34,6 +34,15 @@ struct MeterView: View {
                 .padding(.vertical, DRSpacing.m)
             }
             .scrollBounceBehavior(.basedOnSize)
+            // On the stack's root content, not the stack: pushing Settings/Equipment/About must stop the camera too.
+            .onAppear {
+                isOnScreen = true
+                syncCamera()
+            }
+            .onDisappear {
+                isOnScreen = false
+                syncCamera()
+            }
             .safeAreaInset(edge: .bottom) { measureButton }
             .navigationTitle("Meter")
             .navigationBarTitleDisplayMode(.inline)
@@ -41,14 +50,6 @@ struct MeterView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { isoMenu }
             }
-        }
-        .onAppear {
-            isOnScreen = true
-            syncCamera()
-        }
-        .onDisappear {
-            isOnScreen = false
-            syncCamera()
         }
         .onChange(of: scenePhase) { _, _ in syncCamera() }
         .onChange(of: selectedTabRaw) { _, _ in syncCamera() }

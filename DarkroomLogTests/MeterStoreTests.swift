@@ -3,8 +3,8 @@ import Testing
 
 @MainActor
 struct MeterStoreTests {
-    private func frame(ev: Double, lum: Double = 0.18, high: Bool = false, atLimit: Bool = false) -> MeterFrame {
-        let spot = CellReading(ev100: ev, luminance: lum, clippedHigh: high, clippedLow: false)
+    private func frame(ev: Double, lum: Double = 0.18, high: Bool = false, low: Bool = false, atLimit: Bool = false) -> MeterFrame {
+        let spot = CellReading(ev100: ev, luminance: lum, clippedHigh: high, clippedLow: low)
         return MeterFrame(spot: spot, cells: [], exposureAtLimit: atLimit)
     }
 
@@ -51,6 +51,14 @@ struct MeterStoreTests {
         #expect(s.finishMeasure([frame(ev: 1, lum: 0.02, atLimit: true)]) == .low)
         _ = s.beginMeasure()
         #expect(s.finishMeasure([frame(ev: 16, high: true)]) == .over)
+        #expect(s.readings.isEmpty)
+    }
+
+    /// A spot crushed to black has no real value (it reads the luminance floor), whatever the camera's limit flag says.
+    @Test func crushedSpotIsLowEvenWhenNotAtLimit() {
+        let s = MeterStore()
+        _ = s.beginMeasure()
+        #expect(s.finishMeasure([frame(ev: -4, lum: 0, low: true, atLimit: false)]) == .low)
         #expect(s.readings.isEmpty)
     }
 
