@@ -37,6 +37,14 @@ struct MeterZonesTests {
         #expect(MeterZones.values(cells: [cell(15)], referenceEV100: 6) == [.step(9)])
     }
 
+    @Test func cellLabels() {
+        #expect(MeterZonesOverlay.label(for: .step(0)) == "0")
+        #expect(MeterZonesOverlay.label(for: .step(2)) == "+2")
+        #expect(MeterZonesOverlay.label(for: .step(-3)) == "−3")
+        #expect(MeterZonesOverlay.label(for: .over) == "+")
+        #expect(MeterZonesOverlay.label(for: .under) == "−")
+    }
+
     @Test func counting() {
         let c = MeterZones.counts([.step(-1), .step(0), .step(0), .over, .under, .under, .step(9)])
         #expect(c.under == 2 && c.over == 1)

@@ -166,6 +166,9 @@ struct MeterView: View {
                              onCaptureEvent: measure,
                              onRotationAngle: { camera.setRotationAngle($0) })
                     .clipShape(Circle())
+                if store.mode == .zones, let zoneValues {
+                    MeterZonesOverlay(values: zoneValues)
+                }
                 spotMarker
             }
         }
@@ -223,7 +226,11 @@ struct MeterView: View {
 
     private var memory: some View {
         VStack(alignment: .leading, spacing: DRSpacing.s) {
-            memoryRow
+            if store.mode == .zones {
+                zoneCountRow
+            } else {
+                memoryRow
+            }
             HStack {
                 if let spread = store.spread {
                     Text("Δ \(evText(spread)) EV")
@@ -251,6 +258,32 @@ struct MeterView: View {
                     .foregroundStyle(.orange)
             }
         }
+    }
+
+    /// Live zone map: every cell against the shown reading (last or AVG), or the live centre before any reading.
+    /// Calibration cancels out of a difference, so it is not applied here.
+    private var zoneValues: [ZoneValue]? {
+        guard let frame = camera.latestFrame, let reference = store.referenceEV100(live: frame) else { return nil }
+        return MeterZones.values(cells: frame.cells, referenceEV100: reference)
+    }
+
+    private var zoneCountText: String {
+        guard let zoneValues else { return "—" }
+        let counts = MeterZones.counts(zoneValues)
+        var parts: [String] = []
+        if counts.under > 0 { parts.append("−:\(counts.under)") }
+        parts += counts.steps.map { "\(MeterZonesOverlay.label(for: .step($0.step))):\($0.count)" }
+        if counts.over > 0 { parts.append("+:\(counts.over)") }
+        return parts.joined(separator: "  ")
+    }
+
+    private var zoneCountRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            Text(zoneCountText)
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityLabel("Cells per stop: \(zoneCountText)")
     }
 
     private var memoryRow: some View {
