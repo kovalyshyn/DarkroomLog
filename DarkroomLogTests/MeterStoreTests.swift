@@ -92,6 +92,21 @@ struct MeterStoreTests {
         #expect(s.spread == nil)
     }
 
+    // The camera data line must describe the frame behind the shown reading, not whatever the camera sees now.
+    @Test func measuredFrameReplacesLiveOne() {
+        let s = MeterStore()
+        #expect(s.measuredFrame == nil)
+        _ = s.finishMeasure([frame(ev: 10), frame(ev: 12)])
+        #expect(s.measuredFrame?.spot.ev100 == 12)
+        #expect(s.finishMeasure([frame(ev: 16, high: true)]) == .over)
+        #expect(s.measuredFrame?.spot.ev100 == 12)
+        _ = s.finishMeasure([frame(ev: 8)])
+        s.toggleAverage()
+        #expect(s.measuredFrame == nil)
+        s.clear()
+        #expect(s.measuredFrame == nil)
+    }
+
     @Test func reference() {
         let s = MeterStore()
         #expect(s.referenceEV100(live: nil) == nil)

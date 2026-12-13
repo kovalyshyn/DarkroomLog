@@ -20,6 +20,7 @@ final class MeterStore {
     var mode: MeterMode = .spot
     private(set) var readings: [Double] = []
     private(set) var showingAverage = false
+    private var lastFrame: MeterFrame?
     private(set) var isMeasuring = false
 
     /// Returns `false` when a measurement is already in flight, so a held or repeated press measures once.
@@ -38,6 +39,7 @@ final class MeterStore {
         if readings.count >= Self.capacity { return .memoryFull }
         guard let ev = MeterMath.average(frames.map(\.spot.ev100)), ev.isFinite else { return .noFrame }
         readings.append(ev)
+        lastFrame = last
         showingAverage = false
         return .stored
     }
@@ -49,6 +51,7 @@ final class MeterStore {
 
     func clear() {
         readings.removeAll()
+        lastFrame = nil
         showingAverage = false
     }
 
@@ -57,6 +60,9 @@ final class MeterStore {
     var displayedEV100: Double? {
         showingAverage ? MeterMath.average(readings) : readings.last
     }
+
+    /// The frame behind the shown reading; nil while live or while the average is shown.
+    var measuredFrame: MeterFrame? { showingAverage ? nil : lastFrame }
 
     var spread: Double? { MeterMath.spread(readings) }
 

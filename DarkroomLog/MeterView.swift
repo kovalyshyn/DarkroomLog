@@ -215,8 +215,9 @@ struct MeterView: View {
     }
 
     private var cameraDataText: String {
-        guard let frame = camera.latestFrame, let e = frame.exposure else { return "—" }
-        var parts = [String(format: "f/%.2f", e.aperture),
+        let measured = store.measuredFrame
+        guard let frame = measured ?? camera.latestFrame, let e = frame.exposure else { return "—" }
+        var parts = [measured != nil ? "M" : "live", String(format: "f/%.2f", e.aperture),
                      e.duration >= 1 ? String(format: "%.1fs", e.duration) : "1/\(Int((1 / e.duration).rounded()))",
                      "ISO \(Int(e.iso.rounded()))"]
         if let code = frame.spotCode { parts.append("Y \(Int(code.rounded()))") }
