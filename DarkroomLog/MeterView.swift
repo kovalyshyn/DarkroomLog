@@ -58,6 +58,8 @@ struct MeterView: View {
         .onChange(of: scenePhase) { _, _ in syncCamera() }
         .onChange(of: teleTrim) { _, new in camera.teleTrimEV = MeterMath.normalizedCalibration(new) }
         .onChange(of: selectedTabRaw) { _, _ in syncCamera() }
+        .onChange(of: store.mode) { _, _ in applyPreferredLens() }
+        .onChange(of: camera.lenses) { _, _ in applyPreferredLens() }
     }
 
     // MARK: - Camera lifecycle
@@ -70,6 +72,12 @@ struct MeterView: View {
         } else {
             camera.stop()
         }
+    }
+
+    /// Spot → tele, Zones → wide, unless a lens was picked by hand for that mode.
+    private func applyPreferredLens() {
+        guard let lens = store.preferredLens(for: store.mode, in: camera.lenses) else { return }
+        camera.selectLens(lens.id)
     }
 
     // MARK: - Measuring
@@ -130,7 +138,10 @@ struct MeterView: View {
             if camera.lenses.count > 1 {
                 Picker("Lens", selection: Binding(
                     get: { camera.selectedLensID ?? "" },
-                    set: { camera.selectLens($0) }
+                    set: { id in
+                        if let lens = camera.lenses.first(where: { $0.id == id }) { store.pickLens(lens, for: store.mode) }
+                        camera.selectLens(id)
+                    }
                 )) {
                     ForEach(camera.lenses) { Text($0.label).tag($0.id) }
                 }

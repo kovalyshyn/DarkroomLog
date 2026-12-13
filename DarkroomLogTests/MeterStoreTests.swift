@@ -107,6 +107,23 @@ struct MeterStoreTests {
         #expect(s.measuredFrame == nil)
     }
 
+    // Spot wants the narrow tele circle, Zones the whole scene; a hand-picked lens is remembered per mode.
+    @Test func lensFollowsModeUntilPickedByHand() {
+        let wide = MeterLens(id: "w", label: "1×", isWide: true)
+        let tele = MeterLens(id: "t", label: "4×", isWide: false)
+        let s = MeterStore()
+        #expect(s.preferredLens(for: .spot, in: [wide, tele]) == tele)
+        #expect(s.preferredLens(for: .zones, in: [wide, tele]) == wide)
+        #expect(s.preferredLens(for: .spot, in: [wide]) == wide)
+        #expect(s.preferredLens(for: .spot, in: []) == nil)
+
+        s.pickLens(wide, for: .spot)
+        #expect(s.preferredLens(for: .spot, in: [wide, tele]) == wide)
+        #expect(s.preferredLens(for: .zones, in: [wide, tele]) == wide)
+        s.pickLens(tele, for: .zones)
+        #expect(s.preferredLens(for: .zones, in: [wide, tele]) == tele)
+    }
+
     @Test func reference() {
         let s = MeterStore()
         #expect(s.referenceEV100(live: nil) == nil)

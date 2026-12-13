@@ -21,6 +21,8 @@ final class MeterStore {
     private(set) var readings: [Double] = []
     private(set) var showingAverage = false
     private var lastFrame: MeterFrame?
+    /// Lens picked by hand for a mode (true = wide); until then the mode's default applies.
+    private var pickedWide: [MeterMode: Bool] = [:]
     private(set) var isMeasuring = false
 
     /// Returns `false` when a measurement is already in flight, so a held or repeated press measures once.
@@ -65,6 +67,16 @@ final class MeterStore {
     var measuredFrame: MeterFrame? { showingAverage ? nil : lastFrame }
 
     var spread: Double? { MeterMath.spread(readings) }
+
+    /// Spot defaults to the tele lens (a narrow circle), Zones to the wide one (the whole scene).
+    func preferredLens(for mode: MeterMode, in lenses: [MeterLens]) -> MeterLens? {
+        let wantsWide = pickedWide[mode] ?? (mode == .zones)
+        return lenses.first(where: { $0.isWide == wantsWide }) ?? lenses.first
+    }
+
+    func pickLens(_ lens: MeterLens, for mode: MeterMode) {
+        pickedWide[mode] = lens.isWide
+    }
 
     /// What the zone map is measured against: the shown reading, or the live centre before any reading exists.
     func referenceEV100(live: MeterFrame?) -> Double? {
