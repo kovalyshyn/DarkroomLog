@@ -250,11 +250,14 @@ struct MeterView: View {
                         Text(shutterText(for: aperture.value))
                             .font(.title3.weight(.medium).monospacedDigit())
                     }
-                    .frame(width: 76)
+                    // Exactly five pairs across, so none is cut off at the edges.
+                    .containerRelativeFrame(.horizontal, count: 5, spacing: 0)
                     .accessibilityElement(children: .combine)
                 }
             }
+            .scrollTargetLayout()
         }
+        .scrollTargetBehavior(.viewAligned)
         .defaultScrollAnchor(.center)   // f/5.6 is the middle of the series
     }
 
