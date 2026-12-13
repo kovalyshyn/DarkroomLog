@@ -20,6 +20,8 @@ nonisolated struct MeterFrame: Sendable {
     /// Diagnostics: the camera exposure behind this frame and the spot's mean 8-bit luma code.
     var exposure: FrameExposure? = nil
     var spotCode: Double? = nil
+    /// Diagnostics: mean 8-bit luma code of the whole frame.
+    var frameCode: Double? = nil
 
     /// The same frame with every EV moved by `ev` (per-lens trim).
     func shifted(by ev: Double) -> MeterFrame {
@@ -28,7 +30,7 @@ nonisolated struct MeterFrame: Sendable {
             CellReading(ev100: c.ev100 + ev, luminance: c.luminance, clippedHigh: c.clippedHigh, clippedLow: c.clippedLow)
         }
         return MeterFrame(spot: move(spot), cells: cells.map(move), exposureAtLimit: exposureAtLimit,
-                          exposure: exposure, spotCode: spotCode)
+                          exposure: exposure, spotCode: spotCode, frameCode: frameCode)
     }
 }
 
@@ -42,6 +44,11 @@ nonisolated enum MeterTuning {
     static let clippedShare = 0.5
     /// Floor applied before log2 so a black frame stays finite.
     static let minLuminance = 1e-4
+    /// EV(ISO 100) of the frame's mean luminance = the camera's brightness value + this.
+    /// Measured against a film camera's spot meter (sky and indoor wall, wide and tele): 3.64…3.94.
+    static let brightnessValueOffset = 3.75
+    /// Every n-th pixel in each direction feeds the whole-frame mean.
+    static let frameMeanStride = 4
 }
 
 nonisolated enum FrameAnalyzer {
@@ -98,7 +105,26 @@ nonisolated enum FrameAnalyzer {
     /// The analysed area is the centred square on the short side; its inscribed circle is the round preview.
     static func analyze(luma: UnsafeBufferPointer<UInt8>, width: Int, height: Int, bytesPerRow: Int,
                         exposure: FrameExposure) -> MeterFrame {
-        let cameraEV = MeterMath.cameraEV100(aperture: exposure.aperture, duration: exposure.duration, iso: exposure.iso)
+        // Whole-frame mean: what the camera's own brightness value describes.
+        var whole = Accumulator()
+        if width > 0, height > 0, luma.count >= (height - 1) * bytesPerRow + width {
+            let step = MeterTuning.frameMeanStride
+            for y in stride(from: step / 2, to: height, by: step) {
+                for x in stride(from: step / 2, to: width, by: step) { whole.add(luma[y * bytesPerRow + x]) }
+            }
+        }
+        let frameLuminance = whole.count > 0 ? whole.sum / Double(whole.count) : 0
+
+        // The absolute level comes from the camera's brightness value when the frame carries one: it tracks a
+        // real meter far better than aperture/shutter/ISO, which miss the gain hidden in the tone curve.
+        // Pixels then only supply ratios to the frame mean.
+        let cameraEV: Double
+        if let bv = exposure.brightnessValue, bv.isFinite, frameLuminance > 0 {
+            cameraEV = bv + MeterTuning.brightnessValueOffset
+                - log2(max(frameLuminance, MeterTuning.minLuminance) / 0.18)
+        } else {
+            cameraEV = MeterMath.cameraEV100(aperture: exposure.aperture, duration: exposure.duration, iso: exposure.iso)
+        }
         let side = min(width, height)
         let x0 = (width - side) / 2
         let y0 = (height - side) / 2
@@ -134,6 +160,7 @@ nonisolated enum FrameAnalyzer {
                           cells: cells.map { $0.reading(cameraEV100: cameraEV) },
                           exposureAtLimit: exposure.atLimit,
                           exposure: exposure,
-                          spotCode: spot.count > 0 ? Double(spot.codeSum) / Double(spot.count) : nil)
+                          spotCode: spot.count > 0 ? Double(spot.codeSum) / Double(spot.count) : nil,
+                          frameCode: whole.count > 0 ? Double(whole.codeSum) / Double(whole.count) : nil)
     }
 }
