@@ -22,6 +22,8 @@ nonisolated struct MeterFrame: Sendable {
     var spotCode: Double? = nil
     /// Diagnostics: mean 8-bit luma code of the whole frame.
     var frameCode: Double? = nil
+    /// Diagnostics: mean 8-bit luma code of the central window the brightness value is taken to describe.
+    var referenceCode: Double? = nil
 
     /// The same frame with every EV moved by `ev` (per-lens trim).
     func shifted(by ev: Double) -> MeterFrame {
@@ -30,7 +32,7 @@ nonisolated struct MeterFrame: Sendable {
             CellReading(ev100: c.ev100 + ev, luminance: c.luminance, clippedHigh: c.clippedHigh, clippedLow: c.clippedLow)
         }
         return MeterFrame(spot: move(spot), cells: cells.map(move), exposureAtLimit: exposureAtLimit,
-                          exposure: exposure, spotCode: spotCode, frameCode: frameCode)
+                          exposure: exposure, spotCode: spotCode, frameCode: frameCode, referenceCode: referenceCode)
     }
 }
 
@@ -44,9 +46,12 @@ nonisolated enum MeterTuning {
     static let clippedShare = 0.5
     /// Floor applied before log2 so a black frame stays finite.
     static let minLuminance = 1e-4
-    /// EV(ISO 100) of the frame's mean luminance = the camera's brightness value + this.
-    /// Measured against a film camera's spot meter (sky and indoor wall, wide and tele): 3.64…3.94.
-    static let brightnessValueOffset = 3.75
+    /// EV(ISO 100) of the central window's mean luminance = the camera's brightness value + this.
+    /// Measured against a film camera's spot meter (sky and indoor wall, wide and tele, two days): 3.2…3.9.
+    static let brightnessValueOffset = 3.6
+    /// Side of the centred square the brightness value describes, as a fraction of the frame's short side.
+    /// The camera meters around its exposure point (the centre), not over the whole frame.
+    static let referenceWindowFraction = 0.4
     /// Every n-th pixel in each direction feeds the whole-frame mean.
     static let frameMeanStride = 4
 }
@@ -105,7 +110,7 @@ nonisolated enum FrameAnalyzer {
     /// The analysed area is the centred square on the short side; its inscribed circle is the round preview.
     static func analyze(luma: UnsafeBufferPointer<UInt8>, width: Int, height: Int, bytesPerRow: Int,
                         exposure: FrameExposure) -> MeterFrame {
-        // Whole-frame mean: what the camera's own brightness value describes.
+        // Whole-frame mean, for diagnostics.
         var whole = Accumulator()
         if width > 0, height > 0, luma.count >= (height - 1) * bytesPerRow + width {
             let step = MeterTuning.frameMeanStride
@@ -113,15 +118,26 @@ nonisolated enum FrameAnalyzer {
                 for x in stride(from: step / 2, to: width, by: step) { whole.add(luma[y * bytesPerRow + x]) }
             }
         }
-        let frameLuminance = whole.count > 0 ? whole.sum / Double(whole.count) : 0
+
+        // Central window: what the camera's own brightness value describes.
+        var window = Accumulator()
+        let windowSide = Int(Double(min(width, height)) * MeterTuning.referenceWindowFraction)
+        if windowSide > 0, luma.count >= (height - 1) * bytesPerRow + width {
+            let wx = (width - windowSide) / 2, wy = (height - windowSide) / 2
+            let step = max(1, windowSide / 64)
+            for y in stride(from: wy + step / 2, to: wy + windowSide, by: step) {
+                for x in stride(from: wx + step / 2, to: wx + windowSide, by: step) { window.add(luma[y * bytesPerRow + x]) }
+            }
+        }
+        let referenceLuminance = window.count > 0 ? window.sum / Double(window.count) : 0
 
         // The absolute level comes from the camera's brightness value when the frame carries one: it tracks a
         // real meter far better than aperture/shutter/ISO, which miss the gain hidden in the tone curve.
-        // Pixels then only supply ratios to the frame mean.
+        // Pixels then only supply ratios to the central window.
         let cameraEV: Double
-        if let bv = exposure.brightnessValue, bv.isFinite, frameLuminance > 0 {
+        if let bv = exposure.brightnessValue, bv.isFinite, referenceLuminance > 0 {
             cameraEV = bv + MeterTuning.brightnessValueOffset
-                - log2(max(frameLuminance, MeterTuning.minLuminance) / 0.18)
+                - log2(max(referenceLuminance, MeterTuning.minLuminance) / 0.18)
         } else {
             cameraEV = MeterMath.cameraEV100(aperture: exposure.aperture, duration: exposure.duration, iso: exposure.iso)
         }
@@ -161,6 +177,7 @@ nonisolated enum FrameAnalyzer {
                           exposureAtLimit: exposure.atLimit,
                           exposure: exposure,
                           spotCode: spot.count > 0 ? Double(spot.codeSum) / Double(spot.count) : nil,
-                          frameCode: whole.count > 0 ? Double(whole.codeSum) / Double(whole.count) : nil)
+                          frameCode: whole.count > 0 ? Double(whole.codeSum) / Double(whole.count) : nil,
+                          referenceCode: window.count > 0 ? Double(window.codeSum) / Double(window.count) : nil)
     }
 }

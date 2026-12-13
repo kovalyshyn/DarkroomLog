@@ -220,6 +220,7 @@ struct MeterView: View {
                      e.duration >= 1 ? String(format: "%.1fs", e.duration) : "1/\(Int((1 / e.duration).rounded()))",
                      "ISO \(Int(e.iso.rounded()))"]
         if let code = frame.spotCode { parts.append("Y \(Int(code.rounded()))") }
+        if let code = frame.referenceCode { parts.append("Yc \(Int(code.rounded()))") }
         if let code = frame.frameCode { parts.append("Yf \(Int(code.rounded()))") }
         if let bv = e.brightnessValue { parts.append(String(format: "Bv %.1f", bv)) }
         if e.atLimit { parts.append("LIMIT") }

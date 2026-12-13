@@ -83,14 +83,26 @@ struct MeterFrameAnalyzerTests {
         }
     }
 
-    @Test func brightnessValueKeepsRatiosAroundFrameMean() {
-        // Right half is twice the linear luminance of the left: frame mean = 1.5 × left.
+    @Test func brightnessValueKeepsRatiosAroundReference() {
+        // Right half is twice the linear luminance of the left: reference mean = 1.5 × left.
         let f = analyze(400, 300, brightness: 5) { x, _ in x < 200 ? 104 : 151 }
         let left = f.cells[HexGrid.cellIndex(at: CGPoint(x: -0.7, y: 0))!]
         let right = f.cells[HexGrid.cellIndex(at: CGPoint(x: 0.7, y: 0))!]
         let base = 5 + MeterTuning.brightnessValueOffset
         #expect(abs(left.ev100 - (base + log2(1 / 1.5))) < 0.05)
         #expect(abs(right.ev100 - (base + log2(2 / 1.5))) < 0.05)
+    }
+
+    // The camera meters around the frame centre, so the brightness value describes the central window:
+    // whatever lies outside it must not move a reading taken inside.
+    @Test func brightnessValueDescribesCentralWindow() {
+        let inWindow: (Int, Int) -> Bool = { x, y in abs(x - 200) < 70 && abs(y - 150) < 70 }
+        let base = 9.5 + MeterTuning.brightnessValueOffset
+        for outside: UInt8 in [20, 240] {
+            let f = analyze(400, 300, brightness: 9.5) { x, y in inWindow(x, y) ? 151 : outside }
+            #expect(abs(f.spot.ev100 - base) < 0.01)
+            #expect(abs((f.referenceCode ?? 0) - 151) < 1)
+        }
     }
 
     @Test func reportsFrameMeanCode() {
