@@ -26,11 +26,14 @@ struct MeterZonesOverlay: View {
                 context.fill(hexagon, with: .color(Self.tint(for: values[index])))
                 context.stroke(hexagon, with: .color(.white.opacity(0.3)), lineWidth: 0.5)
 
+                // The centre cell holds the spot marker: its number sits smaller, below the circle.
+                let isCenter = index == 0
                 let label = Text(Self.label(for: values[index]))
-                    .font(.system(size: cell * 0.62, weight: .bold, design: .rounded))
+                    .font(.system(size: cell * (isCenter ? 0.5 : 0.62), weight: .bold, design: .rounded))
+                let at = isCenter ? CGPoint(x: c.x, y: c.y + cell * 0.58) : c
                 // Dark copy underneath keeps the number readable on bright cells.
-                context.draw(label.foregroundStyle(.black.opacity(0.7)), at: CGPoint(x: c.x + 0.8, y: c.y + 0.8))
-                context.draw(label.foregroundStyle(.white), at: c)
+                context.draw(label.foregroundStyle(.black.opacity(0.7)), at: CGPoint(x: at.x + 0.8, y: at.y + 0.8))
+                context.draw(label.foregroundStyle(.white), at: at)
             }
         }
         .clipShape(Circle())
