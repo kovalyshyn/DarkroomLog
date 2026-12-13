@@ -9,6 +9,8 @@ struct MeterView: View {
 
     @AppStorage("meterISO") private var iso: Int = 400
     @AppStorage("meterCalibrationEV") private var calibration: Double = 0
+    @AppStorage("meterTeleTrimEV") private var teleTrim: Double = 0
+    @AppStorage("meterShowCameraData") private var showCameraData = false
     @AppStorage("selectedTab") private var selectedTabRaw: String = AppTab.darkroom.rawValue
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
@@ -27,6 +29,7 @@ struct MeterView: View {
                     controls
                     preview
                     readout
+                    if showCameraData { cameraData }
                     pairStrip
                     memory
                 }
@@ -36,6 +39,7 @@ struct MeterView: View {
             .scrollBounceBehavior(.basedOnSize)
             // On the stack's root content, not the stack: pushing Settings/Equipment/About must stop the camera too.
             .onAppear {
+                camera.teleTrimEV = MeterMath.normalizedCalibration(teleTrim)
                 isOnScreen = true
                 syncCamera()
             }
@@ -52,6 +56,7 @@ struct MeterView: View {
             }
         }
         .onChange(of: scenePhase) { _, _ in syncCamera() }
+        .onChange(of: teleTrim) { _, new in camera.teleTrimEV = MeterMath.normalizedCalibration(new) }
         .onChange(of: selectedTabRaw) { _, _ in syncCamera() }
     }
 
@@ -199,6 +204,25 @@ struct MeterView: View {
         }
         .font(.system(size: 34, weight: .semibold, design: .rounded).monospacedDigit())
         .accessibilityLabel(warning ?? shownFilmEV.map { "EV \(evText($0))" } ?? "No reading")
+    }
+
+    /// Raw camera numbers behind the live reading, for diagnosing calibration.
+    private var cameraData: some View {
+        Text(cameraDataText)
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
+            .textSelection(.enabled)
+    }
+
+    private var cameraDataText: String {
+        guard let frame = camera.latestFrame, let e = frame.exposure else { return "—" }
+        var parts = [String(format: "f/%.2f", e.aperture),
+                     e.duration >= 1 ? String(format: "%.1fs", e.duration) : "1/\(Int((1 / e.duration).rounded()))",
+                     "ISO \(Int(e.iso.rounded()))"]
+        if let code = frame.spotCode { parts.append("Y \(Int(code.rounded()))") }
+        if let bv = e.brightnessValue { parts.append(String(format: "Bv %.1f", bv)) }
+        if e.atLimit { parts.append("LIMIT") }
+        return parts.joined(separator: "  ")
     }
 
     private var pairStrip: some View {

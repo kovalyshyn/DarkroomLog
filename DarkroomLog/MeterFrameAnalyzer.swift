@@ -8,6 +8,8 @@ nonisolated struct FrameExposure: Sendable {
     let iso: Double
     /// The camera has run out of ISO and shutter time: it cannot expose any brighter.
     let atLimit: Bool
+    /// The camera's own scene-brightness estimate (APEX Bv) from the frame metadata, when present. Diagnostics only.
+    var brightnessValue: Double? = nil
 }
 
 /// One analysed video frame: the spot circle and the 37 zone cells.
@@ -15,6 +17,19 @@ nonisolated struct MeterFrame: Sendable {
     let spot: CellReading
     let cells: [CellReading]
     let exposureAtLimit: Bool
+    /// Diagnostics: the camera exposure behind this frame and the spot's mean 8-bit luma code.
+    var exposure: FrameExposure? = nil
+    var spotCode: Double? = nil
+
+    /// The same frame with every EV moved by `ev` (per-lens trim).
+    func shifted(by ev: Double) -> MeterFrame {
+        guard ev != 0 else { return self }
+        func move(_ c: CellReading) -> CellReading {
+            CellReading(ev100: c.ev100 + ev, luminance: c.luminance, clippedHigh: c.clippedHigh, clippedLow: c.clippedLow)
+        }
+        return MeterFrame(spot: move(spot), cells: cells.map(move), exposureAtLimit: exposureAtLimit,
+                          exposure: exposure, spotCode: spotCode)
+    }
 }
 
 nonisolated enum MeterTuning {
@@ -51,12 +66,14 @@ nonisolated enum FrameAnalyzer {
 
     private struct Accumulator {
         var sum = 0.0
+        var codeSum = 0
         var count = 0
         var high = 0
         var low = 0
 
         mutating func add(_ code: UInt8) {
             sum += FrameAnalyzer.linearTable[Int(code)]
+            codeSum += Int(code)
             count += 1
             if code >= MeterTuning.clipHighCode { high += 1 }
             if code <= MeterTuning.clipLowCode { low += 1 }
@@ -115,6 +132,8 @@ nonisolated enum FrameAnalyzer {
 
         return MeterFrame(spot: spot.reading(cameraEV100: cameraEV),
                           cells: cells.map { $0.reading(cameraEV100: cameraEV) },
-                          exposureAtLimit: exposure.atLimit)
+                          exposureAtLimit: exposure.atLimit,
+                          exposure: exposure,
+                          spotCode: spot.count > 0 ? Double(spot.codeSum) / Double(spot.count) : nil)
     }
 }

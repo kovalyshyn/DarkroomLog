@@ -9,6 +9,7 @@ enum MeterCameraState {
 struct MeterLens: Identifiable, Equatable, Sendable {
     let id: String
     let label: String
+    var isWide = true
 }
 
 /// Main-actor face of the meter camera. Frames never leave memory: each one is reduced
@@ -21,6 +22,12 @@ final class MeterCamera {
     private(set) var lenses: [MeterLens] = []
     private(set) var selectedLensID: String?
     private(set) var spotAngleDegrees: Double?
+    /// Extra EV added to every reading taken through a non-wide lens (Settings → Meter → Tele trim).
+    var teleTrimEV: Double = 0
+
+    private var activeTrimEV: Double {
+        lenses.first(where: { $0.id == selectedLensID })?.isWide == false ? teleTrimEV : 0
+    }
 
     @ObservationIgnored private let pipeline = MeterCapturePipeline()
     @ObservationIgnored private var wantsRunning = false
@@ -106,12 +113,13 @@ final class MeterCamera {
     /// Empty when the camera is not running.
     func captureFrames(count: Int = 3) async -> [MeterFrame] {
         guard state == .running else { return [] }
-        return await pipeline.capture(count: count)
+        let trim = activeTrimEV
+        return await pipeline.capture(count: count).map { $0.shifted(by: trim) }
     }
 
     private func receive(_ frame: MeterFrame) {
         guard state == .running else { return }
-        latestFrame = frame
+        latestFrame = frame.shifted(by: activeTrimEV)
     }
 
     private func apply(_ setup: MeterCapturePipeline.Setup) {
@@ -236,7 +244,7 @@ nonisolated final class MeterCapturePipeline: NSObject, AVCaptureVideoDataOutput
 
         let wideFOV = Double(wide.activeFormat.videoFieldOfView)
         let lenses = discovered.map { lens in
-            MeterLens(id: lens.uniqueID, label: Self.label(for: lens, wideFOV: wideFOV, isWide: lens == wide))
+            MeterLens(id: lens.uniqueID, label: Self.label(for: lens, wideFOV: wideFOV, isWide: lens == wide), isWide: lens == wide)
         }
         return Setup(lenses: lenses, selectedLensID: chosen.uniqueID, spotAngleDegrees: Self.spotAngle(for: chosen))
     }
@@ -343,11 +351,13 @@ nonisolated final class MeterCapturePipeline: NSObject, AVCaptureVideoDataOutput
         var aperture = Double(device.lensAperture)
         var duration = device.exposureDuration.seconds
         var iso = Double(device.iso)
+        var brightness: Double?
 
         if let exif = CMGetAttachment(sampleBuffer, key: kCGImagePropertyExifDictionary, attachmentModeOut: nil) as? [String: Any] {
             if let t = (exif[kCGImagePropertyExifExposureTime as String] as? NSNumber)?.doubleValue, t > 0 { duration = t }
             if let f = (exif[kCGImagePropertyExifFNumber as String] as? NSNumber)?.doubleValue, f > 0 { aperture = f }
             if let s = (exif[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first?.doubleValue, s > 0 { iso = s }
+            brightness = (exif[kCGImagePropertyExifBrightnessValue as String] as? NSNumber)?.doubleValue
         }
         guard aperture > 0, duration > 0, duration.isFinite, iso > 0 else { return nil }
 
@@ -361,6 +371,6 @@ nonisolated final class MeterCapturePipeline: NSObject, AVCaptureVideoDataOutput
         } else {
             atLimit = false
         }
-        return FrameExposure(aperture: aperture, duration: duration, iso: iso, atLimit: atLimit)
+        return FrameExposure(aperture: aperture, duration: duration, iso: iso, atLimit: atLimit, brightnessValue: brightness)
     }
 }

@@ -28,6 +28,8 @@ struct SettingsView: View {
     @AppStorage("metronomeEnabled") private var metronomeEnabled: Bool = true
     @AppStorage("forceDarkMode") private var forceDarkMode: Bool = false
     @AppStorage("meterCalibrationEV") private var meterCalibration: Double = 0
+    @AppStorage("meterTeleTrimEV") private var meterTeleTrim: Double = 0
+    @AppStorage("meterShowCameraData") private var meterShowCameraData = false
 
     @Environment(\.modelContext) private var context
     @Query private var sessions: [Session]
@@ -67,9 +69,16 @@ struct SettingsView: View {
                 ), in: MeterMath.calibrationRange, step: 0.1) {
                     LabeledContent("Calibration", value: MeterMath.calibrationLabel(meterCalibration))
                 }
-                Text("Point both meters at an evenly lit surface and adjust until readings match.")
+                Stepper(value: Binding(
+                    get: { MeterMath.normalizedCalibration(meterTeleTrim) },
+                    set: { meterTeleTrim = MeterMath.normalizedCalibration($0) }
+                ), in: MeterMath.calibrationRange, step: 0.1) {
+                    LabeledContent("Tele trim", value: MeterMath.calibrationLabel(meterTeleTrim))
+                }
+                Text("Point both meters at an evenly lit surface. Match readings on 1× with Calibration first, then on the tele lens with Tele trim.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Toggle("Show camera data", isOn: $meterShowCameraData)
             }
 
             Section {

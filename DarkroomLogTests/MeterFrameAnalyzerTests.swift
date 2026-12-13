@@ -58,4 +58,18 @@ struct MeterFrameAnalyzerTests {
         #expect(analyze(400, 300, atLimit: true) { _, _ in 104 }.exposureAtLimit)
         #expect(!analyze(400, 300) { _, _ in 104 }.exposureAtLimit)
     }
+
+    @Test func shiftedMovesEveryReading() {
+        let f = analyze(400, 300) { x, _ in x < 200 ? 104 : 151 }.shifted(by: 1.1)
+        let plain = analyze(400, 300) { x, _ in x < 200 ? 104 : 151 }
+        #expect(abs(f.spot.ev100 - plain.spot.ev100 - 1.1) < 1e-9)
+        #expect(zip(f.cells, plain.cells).allSatisfy { abs($0.ev100 - $1.ev100 - 1.1) < 1e-9 && $0.luminance == $1.luminance })
+        #expect(plain.shifted(by: 0).spot == plain.spot)
+    }
+
+    @Test func reportsSpotCodeAndExposure() {
+        let f = analyze(400, 300) { _, _ in 104 }
+        #expect(f.spotCode == 104)
+        #expect(f.exposure?.aperture == 16)
+    }
 }
