@@ -7,7 +7,9 @@ struct MeterView: View {
     @Bindable var store: MeterStore
     let camera: MeterCamera
 
-    @AppStorage("meterISO") private var iso: Int = 400
+    @AppStorage("meterISO") private var iso: Double = 400
+    @AppStorage("meterReciprocityOn") private var reciprocityOn = false
+    @AppStorage("meterReciprocityExponent") private var reciprocityExponent: Double = MeterMath.defaultReciprocityExponent
     @AppStorage("meterCalibrationEV") private var calibration: Double = 0
     @AppStorage("meterTeleTrimEV") private var teleTrim: Double = 0
     @AppStorage("meterShowCameraData") private var showCameraData = false
@@ -119,13 +121,13 @@ struct MeterView: View {
     private var isoMenu: some View {
         Menu {
             Picker("ISO", selection: $iso) {
-                ForEach(MeterMath.isoSeries, id: \.self) { Text("\($0)").tag($0) }
+                ForEach(MeterMath.isoSeries, id: \.self) { Text(MeterMath.isoLabel($0)).tag($0) }
             }
         } label: {
-            Text("ISO \(iso)")
+            Text("ISO \(MeterMath.isoLabel(iso))")
                 .font(.headline.monospacedDigit())
         }
-        .accessibilityLabel("Film ISO \(iso)")
+        .accessibilityLabel("Film ISO \(MeterMath.isoLabel(iso))")
     }
 
     private var controls: some View {
@@ -249,6 +251,8 @@ struct MeterView: View {
                             .foregroundStyle(.secondary)
                         Text(shutterText(for: aperture.value))
                             .font(.title3.weight(.medium).monospacedDigit())
+                            // Orange marks a time already lengthened for reciprocity failure.
+                            .foregroundStyle(isReciprocityCorrected(for: aperture.value) ? AnyShapeStyle(.orange) : AnyShapeStyle(.primary))
                     }
                     // Exactly five pairs across, so none is cut off at the edges.
                     .containerRelativeFrame(.horizontal, count: 5, spacing: 0)
@@ -261,9 +265,23 @@ struct MeterView: View {
         .defaultScrollAnchor(.center)   // f/5.6 is the middle of the series
     }
 
+    /// Metered time for an aperture, before any reciprocity correction.
+    private func meteredSeconds(for aperture: Double) -> Double? {
+        guard warning == nil, let ev = shownFilmEV else { return nil }
+        return MeterMath.shutterSeconds(aperture: aperture, filmEV: ev)
+    }
+
+    private func isReciprocityCorrected(for aperture: Double) -> Bool {
+        guard reciprocityOn, let t = meteredSeconds(for: aperture) else { return false }
+        return MeterMath.reciprocityCorrected(seconds: t, exponent: MeterMath.normalizedReciprocityExponent(reciprocityExponent)) > t
+    }
+
     private func shutterText(for aperture: Double) -> String {
-        guard warning == nil, let ev = shownFilmEV else { return "—" }
-        return MeterMath.shutterLabel(seconds: MeterMath.shutterSeconds(aperture: aperture, filmEV: ev))
+        guard let t = meteredSeconds(for: aperture) else { return "—" }
+        let seconds = reciprocityOn
+            ? MeterMath.reciprocityCorrected(seconds: t, exponent: MeterMath.normalizedReciprocityExponent(reciprocityExponent))
+            : t
+        return MeterMath.shutterLabel(seconds: seconds)
     }
 
     private var memory: some View {

@@ -3,10 +3,18 @@ import Foundation
 /// Pure exposure math for the spot meter. No camera, no UI — called from the
 /// capture queue as well as the main actor, hence `nonisolated`.
 nonisolated enum MeterMath {
-    static let isoSeries: [Int] = [
+    /// Nominal film speeds in third stops, ISO 0.3…3200.
+    static let isoSeries: [Double] = [
+        0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.2, 1.6, 2, 2.5,
+        3, 4, 5, 6, 8, 10, 12, 16, 20,
         25, 32, 40, 50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800,
         1000, 1250, 1600, 2000, 2500, 3200,
     ]
+
+    /// "400", "2.5", "0.3" — no trailing ".0" on whole speeds.
+    static func isoLabel(_ iso: Double) -> String {
+        iso == iso.rounded() ? String(Int(iso)) : String(format: "%.1f", iso)
+    }
 
     /// Full-stop apertures f/1…f/32. `value` is the exact sqrt(2)^i, not the nominal label.
     static let apertures: [(label: String, value: Double)] = {
@@ -39,8 +47,8 @@ nonisolated enum MeterMath {
         cameraEV100 + log2(luminance / 0.18)
     }
 
-    static func filmEV(ev100: Double, iso: Int, calibration: Double) -> Double {
-        ev100 + log2(Double(iso) / 100) + calibration
+    static func filmEV(ev100: Double, iso: Double, calibration: Double) -> Double {
+        ev100 + log2(iso / 100) + calibration
     }
 
     /// Exact shutter time in seconds for an aperture at a given film EV.
@@ -56,8 +64,28 @@ nonisolated enum MeterMath {
         if index < shutterLabels.count { return shutterLabels[index] }
         let total = Int(seconds.rounded())
         if total < 60 { return "\(total)s" }
-        let m = total / 60, s = total % 60
-        return s == 0 ? "\(m)m" : "\(m)m \(s)s"
+        if total < 3600 {
+            let m = total / 60, s = total % 60
+            return s == 0 ? "\(m)m" : "\(m)m \(s)s"
+        }
+        let minutes = Int((seconds / 60).rounded())
+        let h = minutes / 60, m = minutes % 60
+        return m == 0 ? "\(h)h" : "\(h)h \(m)m"
+    }
+
+    static let reciprocityExponentRange: ClosedRange<Double> = 1...1.5
+    static let defaultReciprocityExponent = 1.31
+
+    /// Schwarzschild correction: metered times over 1 s become t^p; shorter ones are left alone.
+    static func reciprocityCorrected(seconds: Double, exponent: Double) -> Double {
+        seconds > 1 ? pow(seconds, exponent) : seconds
+    }
+
+    /// Exponent snapped to 0.01 and kept inside 1.00…1.50.
+    static func normalizedReciprocityExponent(_ value: Double) -> Double {
+        guard value.isFinite else { return defaultReciprocityExponent }
+        let snapped = (value * 100).rounded() / 100
+        return min(reciprocityExponentRange.upperBound, max(reciprocityExponentRange.lowerBound, snapped))
     }
 
     static let calibrationRange: ClosedRange<Double> = -3...3

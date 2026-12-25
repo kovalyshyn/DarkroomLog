@@ -30,6 +30,8 @@ struct SettingsView: View {
     @AppStorage("meterCalibrationEV") private var meterCalibration: Double = 0
     @AppStorage("meterTeleTrimEV") private var meterTeleTrim: Double = 0
     @AppStorage("meterShowCameraData") private var meterShowCameraData = false
+    @AppStorage("meterReciprocityOn") private var meterReciprocityOn = false
+    @AppStorage("meterReciprocityExponent") private var meterReciprocityExponent: Double = MeterMath.defaultReciprocityExponent
 
     @Environment(\.modelContext) private var context
     @Query private var sessions: [Session]
@@ -78,6 +80,18 @@ struct SettingsView: View {
                 Text("Point both meters at an evenly lit surface. Match readings on 1× with Calibration first, then on the tele lens with Tele trim.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Toggle("Reciprocity correction", isOn: $meterReciprocityOn)
+                if meterReciprocityOn {
+                    Stepper(value: Binding(
+                        get: { MeterMath.normalizedReciprocityExponent(meterReciprocityExponent) },
+                        set: { meterReciprocityExponent = MeterMath.normalizedReciprocityExponent($0) }
+                    ), in: MeterMath.reciprocityExponentRange, step: 0.01) {
+                        LabeledContent("Exponent", value: String(format: "%.2f", MeterMath.normalizedReciprocityExponent(meterReciprocityExponent)))
+                    }
+                    Text("Times over 1 s are lengthened to t^p and shown in orange. Take p from the film's data sheet; 1.31 suits Ilford HP5+.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Toggle("Show camera data", isOn: $meterShowCameraData)
             }
 
