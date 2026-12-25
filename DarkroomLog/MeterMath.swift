@@ -88,6 +88,24 @@ nonisolated enum MeterMath {
         return min(reciprocityExponentRange.upperBound, max(reciprocityExponentRange.lowerBound, snapped))
     }
 
+    /// Extra exposure, in stops, for a lens racked out past infinity focus: 2·log2(extension / focal length).
+    static func bellowsStops(focalLength: Double, extension: Double) -> Double {
+        guard focalLength.isFinite, `extension`.isFinite, focalLength > 0, `extension` > focalLength else { return 0 }
+        return 2 * log2(`extension` / focalLength)
+    }
+
+    /// Time to set on the camera: bellows factor first, then reciprocity on the lengthened time.
+    static func exposureSeconds(metered: Double, bellowsStops: Double, reciprocityExponent: Double?) -> Double {
+        let extended = metered * pow(2, max(0, bellowsStops))
+        guard let exponent = reciprocityExponent else { return extended }
+        return reciprocityCorrected(seconds: extended, exponent: exponent)
+    }
+
+    static func stopsLabel(_ stops: Double) -> String {
+        let v = (stops * 10).rounded() / 10
+        return v == 0 ? "0" : String(format: "%+.1f", v)
+    }
+
     static let calibrationRange: ClosedRange<Double> = -3...3
 
     /// Calibration snapped to 0.1 EV and kept inside ±3 EV; stepping in 0.1 would otherwise drift (0.1 + 0.2 ≠ 0.3).

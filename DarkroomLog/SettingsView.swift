@@ -31,6 +31,7 @@ struct SettingsView: View {
     @AppStorage("meterTeleTrimEV") private var meterTeleTrim: Double = 0
     @AppStorage("meterShowCameraData") private var meterShowCameraData = false
     @AppStorage("meterReciprocityOn") private var meterReciprocityOn = false
+    @AppStorage("meterBellowsOn") private var meterBellowsOn = false
     @AppStorage("meterReciprocityExponent") private var meterReciprocityExponent: Double = MeterMath.defaultReciprocityExponent
 
     @Environment(\.modelContext) private var context
@@ -89,6 +90,12 @@ struct SettingsView: View {
                         LabeledContent("Exponent", value: String(format: "%.2f", MeterMath.normalizedReciprocityExponent(meterReciprocityExponent)))
                     }
                     Text("Times over 1 s are lengthened to t^p and shown in orange. Take p from the film's data sheet; 1.31 suits Ilford HP5+.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Toggle("Bellows compensation", isOn: $meterBellowsOn)
+                if meterBellowsOn {
+                    Text("For large format close-ups. Enter the lens focal length and the lens-to-film distance on the Meter tab; times are lengthened by (distance ÷ focal length)².")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

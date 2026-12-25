@@ -85,6 +85,30 @@ struct MeterMathTests {
         #expect(MeterMath.normalizedReciprocityExponent(.nan) == 1.31)
     }
 
+    @Test func bellowsStops() {
+        #expect(MeterMath.bellowsStops(focalLength: 150, extension: 150) == 0)
+        #expect(abs(MeterMath.bellowsStops(focalLength: 150, extension: 300) - 2) < 1e-9)
+        #expect(abs(MeterMath.bellowsStops(focalLength: 150, extension: 210) - 0.971) < 0.001)
+    }
+
+    @Test func bellowsStopsIgnoreImpossibleInput() {
+        #expect(MeterMath.bellowsStops(focalLength: 150, extension: 100) == 0)
+        #expect(MeterMath.bellowsStops(focalLength: 0, extension: 100) == 0)
+        #expect(MeterMath.bellowsStops(focalLength: .nan, extension: 100) == 0)
+    }
+
+    @Test func bellowsAppliesBeforeReciprocity() {
+        #expect(MeterMath.exposureSeconds(metered: 1, bellowsStops: 2, reciprocityExponent: nil) == 4)
+        #expect(abs(MeterMath.exposureSeconds(metered: 1, bellowsStops: 2, reciprocityExponent: 1.31) - 6.147) < 0.01)
+        #expect(MeterMath.exposureSeconds(metered: 0.01, bellowsStops: 0, reciprocityExponent: 1.31) == 0.01)
+    }
+
+    @Test func stopsLabel() {
+        #expect(MeterMath.stopsLabel(0) == "0")
+        #expect(MeterMath.stopsLabel(0.971) == "+1.0")
+        #expect(MeterMath.stopsLabel(2) == "+2.0")
+    }
+
     @Test func calibrationLabel() {
         #expect(MeterMath.calibrationLabel(0) == "0.0 EV")
         #expect(MeterMath.calibrationLabel(-0.4) == "−0.4 EV")

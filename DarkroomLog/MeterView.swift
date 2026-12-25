@@ -9,6 +9,9 @@ struct MeterView: View {
 
     @AppStorage("meterISO") private var iso: Double = 400
     @AppStorage("meterReciprocityOn") private var reciprocityOn = false
+    @AppStorage("meterBellowsOn") private var bellowsOn = false
+    @AppStorage("meterBellowsFocalLength") private var bellowsFocalLength: Double = 150
+    @AppStorage("meterBellowsExtension") private var bellowsExtension: Double = 150
     @AppStorage("meterReciprocityExponent") private var reciprocityExponent: Double = MeterMath.defaultReciprocityExponent
     @AppStorage("meterCalibrationEV") private var calibration: Double = 0
     @AppStorage("meterTeleTrimEV") private var teleTrim: Double = 0
@@ -18,6 +21,7 @@ struct MeterView: View {
     @Environment(\.openURL) private var openURL
 
     @State private var isOnScreen = false
+    @FocusState private var bellowsFieldFocused: Bool
     /// LOW / OVER shown in place of the EV until the next measurement.
     @State private var warning: String?
     @State private var memoryFullHint = false
@@ -33,6 +37,7 @@ struct MeterView: View {
                     readout
                     if showCameraData { cameraData }
                     pairStrip
+                    if bellowsOn { bellowsRow }
                     memory
                 }
                 .padding(.horizontal, DRSpacing.l)
@@ -251,7 +256,7 @@ struct MeterView: View {
                             .foregroundStyle(.secondary)
                         Text(shutterText(for: aperture.value))
                             .font(.title3.weight(.medium).monospacedDigit())
-                            // Orange marks a time already lengthened for reciprocity failure.
+                            // Orange marks a time already lengthened for bellows draw or reciprocity failure.
                             .foregroundStyle(isReciprocityCorrected(for: aperture.value) ? AnyShapeStyle(.orange) : AnyShapeStyle(.primary))
                     }
                     // Exactly five pairs across, so none is cut off at the edges.
@@ -271,17 +276,63 @@ struct MeterView: View {
         return MeterMath.shutterSeconds(aperture: aperture, filmEV: ev)
     }
 
+    private var bellowsStops: Double {
+        bellowsOn ? MeterMath.bellowsStops(focalLength: bellowsFocalLength, extension: bellowsExtension) : 0
+    }
+
+    /// Time to set on the camera, after bellows and reciprocity corrections.
+    private func exposureSeconds(for aperture: Double) -> Double? {
+        guard let t = meteredSeconds(for: aperture) else { return nil }
+        return MeterMath.exposureSeconds(
+            metered: t, bellowsStops: bellowsStops,
+            reciprocityExponent: reciprocityOn ? MeterMath.normalizedReciprocityExponent(reciprocityExponent) : nil)
+    }
+
     private func isReciprocityCorrected(for aperture: Double) -> Bool {
-        guard reciprocityOn, let t = meteredSeconds(for: aperture) else { return false }
-        return MeterMath.reciprocityCorrected(seconds: t, exponent: MeterMath.normalizedReciprocityExponent(reciprocityExponent)) > t
+        guard let t = meteredSeconds(for: aperture), let corrected = exposureSeconds(for: aperture) else { return false }
+        return corrected > t
     }
 
     private func shutterText(for aperture: Double) -> String {
-        guard let t = meteredSeconds(for: aperture) else { return "—" }
-        let seconds = reciprocityOn
-            ? MeterMath.reciprocityCorrected(seconds: t, exponent: MeterMath.normalizedReciprocityExponent(reciprocityExponent))
-            : t
-        return MeterMath.shutterLabel(seconds: seconds)
+        exposureSeconds(for: aperture).map(MeterMath.shutterLabel(seconds:)) ?? "—"
+    }
+
+    /// Lens focal length and bellows draw, both in mm, with the resulting compensation.
+    private var bellowsRow: some View {
+        HStack(spacing: DRSpacing.s) {
+            Text("Bellows")
+                .foregroundStyle(.secondary)
+            TextField("Focal", value: $bellowsFocalLength, format: .number)
+                .keyboardType(.numberPad)
+                .focused($bellowsFieldFocused)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 56)
+                .accessibilityLabel("Focal length in millimetres")
+            Image(systemName: "arrow.right")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField("Draw", value: $bellowsExtension, format: .number)
+                .keyboardType(.numberPad)
+                .focused($bellowsFieldFocused)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 56)
+                .accessibilityLabel("Bellows extension in millimetres")
+            Text("mm")
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text(MeterMath.stopsLabel(bellowsStops))
+                .foregroundStyle(bellowsStops > 0 ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                .accessibilityLabel("Compensation \(MeterMath.stopsLabel(bellowsStops)) stops")
+        }
+        .font(.subheadline.monospacedDigit())
+        .textFieldStyle(.roundedBorder)
+        // The number pad has no return key.
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { bellowsFieldFocused = false }
+            }
+        }
     }
 
     private var memory: some View {
