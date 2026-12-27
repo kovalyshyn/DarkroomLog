@@ -122,6 +122,14 @@ final class MeterCamera {
         latestFrame = frame.shifted(by: activeTrimEV)
     }
 
+    #if DEBUG
+    /// Feeds a frame as if the camera had delivered it: the simulator has no camera.
+    func simulate(_ frame: MeterFrame) {
+        state = .running
+        receive(frame)
+    }
+    #endif
+
     private func apply(_ setup: MeterCapturePipeline.Setup) {
         lenses = setup.lenses
         selectedLensID = setup.selectedLensID

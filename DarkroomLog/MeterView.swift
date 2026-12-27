@@ -25,6 +25,7 @@ struct MeterView: View {
     /// LOW / OVER shown in place of the EV until the next measurement.
     @State private var warning: String?
     @State private var memoryFullHint = false
+    @State private var showISOPicker = false
 
     private static let previewSize: CGFloat = 300
 
@@ -35,7 +36,7 @@ struct MeterView: View {
                     controls
                     preview
                     readout
-                    if showCameraData { cameraData }
+                    if showCameraData { MeterCameraData(store: store, camera: camera) }
                     pairStrip
                     if bellowsOn { bellowsRow }
                     memory
@@ -59,8 +60,12 @@ struct MeterView: View {
             .navigationBarTitleDisplayMode(.inline)
             .darkroomOverflowMenu()
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { isoMenu }
+                ToolbarItem(placement: .topBarTrailing) { isoButton }
             }
+        }
+        .sheet(isPresented: $showISOPicker) {
+            MeterISOPicker(iso: $iso)
+                .presentationDetents([.height(300)])
         }
         .onChange(of: scenePhase) { _, _ in syncCamera() }
         .onChange(of: teleTrim) { _, new in camera.teleTrimEV = MeterMath.normalizedCalibration(new) }
@@ -123,12 +128,8 @@ struct MeterView: View {
 
     // MARK: - Sections
 
-    private var isoMenu: some View {
-        Menu {
-            Picker("ISO", selection: $iso) {
-                ForEach(MeterMath.isoSeries, id: \.self) { Text(MeterMath.isoLabel($0)).tag($0) }
-            }
-        } label: {
+    private var isoButton: some View {
+        Button { showISOPicker = true } label: {
             Text("ISO \(MeterMath.isoLabel(iso))")
                 .font(.headline.monospacedDigit())
         }
@@ -190,9 +191,7 @@ struct MeterView: View {
                              onCaptureEvent: measure,
                              onRotationAngle: { camera.setRotationAngle($0) })
                     .clipShape(Circle())
-                if store.mode == .zones, let zoneValues {
-                    MeterZonesOverlay(values: zoneValues)
-                }
+                if store.mode == .zones { MeterLiveZones(store: store, camera: camera) }
                 spotMarker
             }
         }
@@ -222,28 +221,6 @@ struct MeterView: View {
         }
         .font(.system(size: 34, weight: .semibold, design: .rounded).monospacedDigit())
         .accessibilityLabel(warning ?? shownFilmEV.map { "EV \(evText($0))" } ?? String(localized: "No reading"))
-    }
-
-    /// Raw camera numbers behind the live reading, for diagnosing calibration.
-    private var cameraData: some View {
-        Text(cameraDataText)
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
-            .textSelection(.enabled)
-    }
-
-    private var cameraDataText: String {
-        let measured = store.measuredFrame
-        guard let frame = measured ?? camera.latestFrame, let e = frame.exposure else { return "—" }
-        var parts = [measured != nil ? "M" : "live", String(format: "f/%.2f", e.aperture),
-                     e.duration >= 1 ? String(format: "%.1fs", e.duration) : "1/\(Int((1 / e.duration).rounded()))",
-                     "ISO \(Int(e.iso.rounded()))"]
-        if let code = frame.spotCode { parts.append("Y \(Int(code.rounded()))") }
-        if let code = frame.referenceCode { parts.append("Yc \(Int(code.rounded()))") }
-        if let code = frame.frameCode { parts.append("Yf \(Int(code.rounded()))") }
-        if let bv = e.brightnessValue { parts.append(String(format: "Bv %.1f", bv)) }
-        if e.atLimit { parts.append("LIMIT") }
-        return parts.joined(separator: "  ")
     }
 
     private var pairStrip: some View {
@@ -338,7 +315,7 @@ struct MeterView: View {
     private var memory: some View {
         VStack(alignment: .leading, spacing: DRSpacing.s) {
             if store.mode == .zones {
-                zoneCountRow
+                MeterZoneCounts(store: store, camera: camera)
             } else {
                 memoryRow
             }
@@ -369,32 +346,6 @@ struct MeterView: View {
                     .foregroundStyle(.orange)
             }
         }
-    }
-
-    /// Live zone map: every cell against the shown reading (last or AVG), or the live centre before any reading.
-    /// Calibration cancels out of a difference, so it is not applied here.
-    private var zoneValues: [ZoneValue]? {
-        guard let frame = camera.latestFrame, let reference = store.referenceEV100(live: frame) else { return nil }
-        return MeterZones.values(cells: frame.cells, referenceEV100: reference)
-    }
-
-    private var zoneCountText: String {
-        guard let zoneValues else { return "—" }
-        let counts = MeterZones.counts(zoneValues)
-        var parts: [String] = []
-        if counts.under > 0 { parts.append("−:\(counts.under)") }
-        parts += counts.steps.map { "\(MeterZonesOverlay.label(for: .step($0.step))):\($0.count)" }
-        if counts.over > 0 { parts.append("+:\(counts.over)") }
-        return parts.joined(separator: "  ")
-    }
-
-    private var zoneCountRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            Text(zoneCountText)
-                .font(.subheadline.monospacedDigit())
-                .foregroundStyle(.secondary)
-        }
-        .accessibilityLabel("Cells per stop: \(zoneCountText)")
     }
 
     private var memoryRow: some View {
@@ -432,5 +383,105 @@ struct MeterView: View {
         .padding(.horizontal, DRSpacing.l)
         .padding(.vertical, DRSpacing.s)
         .background(.bar)
+    }
+}
+
+// MARK: - Live parts
+// Only these views read `camera.latestFrame`, which changes about five times a second.
+// Reading it in MeterView itself would redraw the whole screen, toolbar included, on every frame.
+
+private extension MeterZones {
+    /// Every cell against the shown reading (last or AVG), or the live centre before any reading.
+    /// Calibration cancels out of a difference, so it is not applied here.
+    @MainActor
+    static func live(store: MeterStore, camera: MeterCamera) -> [ZoneValue]? {
+        guard let frame = camera.latestFrame, let reference = store.referenceEV100(live: frame) else { return nil }
+        return values(cells: frame.cells, referenceEV100: reference)
+    }
+}
+
+private struct MeterLiveZones: View {
+    let store: MeterStore
+    let camera: MeterCamera
+
+    var body: some View {
+        if let values = MeterZones.live(store: store, camera: camera) {
+            MeterZonesOverlay(values: values)
+        }
+    }
+}
+
+private struct MeterZoneCounts: View {
+    let store: MeterStore
+    let camera: MeterCamera
+
+    var body: some View {
+        let text = zoneCountText
+        ScrollView(.horizontal, showsIndicators: false) {
+            Text(text)
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityLabel("Cells per stop: \(text)")
+    }
+
+    private var zoneCountText: String {
+        guard let zoneValues = MeterZones.live(store: store, camera: camera) else { return "—" }
+        let counts = MeterZones.counts(zoneValues)
+        var parts: [String] = []
+        if counts.under > 0 { parts.append("−:\(counts.under)") }
+        parts += counts.steps.map { "\(MeterZonesOverlay.label(for: .step($0.step))):\($0.count)" }
+        if counts.over > 0 { parts.append("+:\(counts.over)") }
+        return parts.joined(separator: "  ")
+    }
+}
+
+/// Raw camera numbers behind the live reading, for diagnosing calibration.
+private struct MeterCameraData: View {
+    let store: MeterStore
+    let camera: MeterCamera
+
+    var body: some View {
+        Text(cameraDataText)
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
+            .textSelection(.enabled)
+    }
+
+    private var cameraDataText: String {
+        let measured = store.measuredFrame
+        guard let frame = measured ?? camera.latestFrame, let e = frame.exposure else { return "—" }
+        var parts = [measured != nil ? "M" : "live", String(format: "f/%.2f", e.aperture),
+                     e.duration >= 1 ? String(format: "%.1fs", e.duration) : "1/\(Int((1 / e.duration).rounded()))",
+                     "ISO \(Int(e.iso.rounded()))"]
+        if let code = frame.spotCode { parts.append("Y \(Int(code.rounded()))") }
+        if let code = frame.referenceCode { parts.append("Yc \(Int(code.rounded()))") }
+        if let code = frame.frameCode { parts.append("Yf \(Int(code.rounded()))") }
+        if let bv = e.brightnessValue { parts.append(String(format: "Bv %.1f", bv)) }
+        if e.atLimit { parts.append("LIMIT") }
+        return parts.joined(separator: "  ")
+    }
+}
+
+// MARK: - ISO picker
+
+private struct MeterISOPicker: View {
+    @Binding var iso: Double
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Picker("ISO", selection: $iso) {
+                ForEach(MeterMath.isoSeries, id: \.self) { Text(MeterMath.isoLabel($0)).tag($0) }
+            }
+            .pickerStyle(.wheel)
+            .navigationTitle("ISO")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
     }
 }

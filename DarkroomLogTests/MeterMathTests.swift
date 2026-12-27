@@ -41,10 +41,10 @@ struct MeterMathTests {
     }
 
     @Test func series() {
-        #expect(MeterMath.isoSeries.count == 41)
+        #expect(MeterMath.isoSeries.count == 44)
         #expect(Array(MeterMath.isoSeries.prefix(11)) == [0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.2, 1.6, 2, 2.5, 3])
         #expect(Array(MeterMath.isoSeries.dropFirst(10).prefix(10)) == [3, 4, 5, 6, 8, 10, 12, 16, 20, 25])
-        #expect(MeterMath.isoSeries.last == 3200)
+        #expect(MeterMath.isoSeries.last == 6400)
         #expect(MeterMath.isoSeries == MeterMath.isoSeries.sorted())
         #expect(MeterMath.apertures.map(\.label) == ["f/1", "f/1.4", "f/2", "f/2.8", "f/4", "f/5.6", "f/8", "f/11", "f/16", "f/22", "f/32"])
     }

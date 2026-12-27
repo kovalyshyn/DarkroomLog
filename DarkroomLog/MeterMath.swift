@@ -3,12 +3,12 @@ import Foundation
 /// Pure exposure math for the spot meter. No camera, no UI — called from the
 /// capture queue as well as the main actor, hence `nonisolated`.
 nonisolated enum MeterMath {
-    /// Nominal film speeds in third stops, ISO 0.3…3200.
+    /// Nominal film speeds in third stops, ISO 0.3…6400.
     static let isoSeries: [Double] = [
         0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.2, 1.6, 2, 2.5,
         3, 4, 5, 6, 8, 10, 12, 16, 20,
         25, 32, 40, 50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800,
-        1000, 1250, 1600, 2000, 2500, 3200,
+        1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400,
     ]
 
     /// "400", "2.5", "0.3" — no trailing ".0" on whole speeds.
