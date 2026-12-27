@@ -434,6 +434,7 @@ private struct DevTimerLink: View {
 // MARK: - Film Roll Share Card
 
 struct FilmRollShareCardView: View {
+    @Environment(\.shareCardPalette) private var palette
     let roll: FilmRoll
     let printCount: Int
 
@@ -444,18 +445,18 @@ struct FilmRollShareCardView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(roll.name.isEmpty ? (roll.film.isEmpty ? String(localized: "Film Roll") : roll.film) : roll.name)
                         .font(.system(size: 26, weight: .bold))
-                        .foregroundStyle(ShareCardColor.title)
+                        .foregroundStyle(palette.title)
                     Text(roll.date.formatted(date: .long, time: .omitted))
                         .font(.system(size: 13))
-                        .foregroundStyle(ShareCardColor.muted)
+                        .foregroundStyle(palette.muted)
                 }
                 Spacer()
                 Text(roll.filmType)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(ShareCardColor.badgeText)
+                    .foregroundStyle(palette.badgeText)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(ShareCardColor.badgeFill)
+                    .background(palette.badgeFill)
                     .clipShape(Capsule())
             }
             .padding(20)
@@ -480,11 +481,11 @@ struct FilmRollShareCardView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("NOTES")
                         .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(ShareCardColor.label)
+                        .foregroundStyle(palette.label)
                         .tracking(0.8)
                     Text(roll.notes)
                         .font(.system(size: 13))
-                        .foregroundStyle(ShareCardColor.value)
+                        .foregroundStyle(palette.value)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(20)
@@ -495,10 +496,10 @@ struct FilmRollShareCardView: View {
             HStack {
                 Image(systemName: DRIcon.prints)
                     .font(.system(size: 13))
-                    .foregroundStyle(ShareCardColor.icon)
+                    .foregroundStyle(palette.icon)
                 Text("\(printCount) prints")
                     .font(.system(size: 14))
-                    .foregroundStyle(ShareCardColor.secondary)
+                    .foregroundStyle(palette.secondary)
                 Spacer()
                 ShareCardFooter()
             }
@@ -506,7 +507,7 @@ struct FilmRollShareCardView: View {
             .padding(.vertical, 14)
         }
         .frame(width: 390)
-        .background(ShareCardColor.background)
+        .background(palette.background)
     }
 }
 
@@ -516,6 +517,7 @@ struct FilmRollSharePreviewSheet: View {
     let roll: FilmRoll
     let printCount: Int
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(ShareCardTheme.storageKey) private var theme: ShareCardTheme = .dark
     @State private var thumb: UIImage? = nil
     @State private var shareItems: [Any]? = nil
 
@@ -538,10 +540,11 @@ struct FilmRollSharePreviewSheet: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 VStack(spacing: 12) {
+                    ShareCardThemePicker(theme: $theme)
                     Button {
                         Task { @MainActor in
                             let renderer = ImageRenderer(
-                                content: FilmRollShareCardView(roll: roll, printCount: printCount)
+                                content: FilmRollShareCardView(roll: roll, printCount: printCount).shareCardTheme(theme)
                             )
                             renderer.scale = 3.0
                             if let img = renderer.uiImage, let url = saveToTemp(img) {
@@ -566,7 +569,7 @@ struct FilmRollSharePreviewSheet: View {
                 }
             }
         }
-        .task { await renderThumb() }
+        .task(id: theme) { await renderThumb() }
         .sheet(isPresented: .init(
             get: { shareItems != nil },
             set: { if !$0 { shareItems = nil } }
@@ -579,7 +582,7 @@ struct FilmRollSharePreviewSheet: View {
 
     @MainActor
     private func renderThumb() async {
-        let r = ImageRenderer(content: FilmRollShareCardView(roll: roll, printCount: printCount))
+        let r = ImageRenderer(content: FilmRollShareCardView(roll: roll, printCount: printCount).shareCardTheme(theme))
         r.scale = 1.5
         thumb = r.uiImage
     }

@@ -774,6 +774,16 @@
         }
       }
     },
+    "Background" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тло"
+          }
+        }
+      }
+    },
     "Backup" : {
       "localizations" : {
         "uk" : {
@@ -1094,6 +1104,16 @@
         }
       }
     },
+    "Dark" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Темна"
+          }
+        }
+      }
+    },
     "Darkroom" : {
       "localizations" : {
         "uk" : {
@@ -1325,16 +1345,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Готово"
-          }
-        }
-      }
-    },
-    "Drag to reposition · pinch to zoom" : {
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Перетягніть, щоб змістити · зведіть пальці для масштабу"
           }
         }
       }
@@ -1869,6 +1879,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На початку: немає"
+          }
+        }
+      }
+    },
+    "Light, for printing" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Світла, для друку"
           }
         }
       }
@@ -2519,6 +2539,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Фото"
+          }
+        }
+      }
+    },
+    "Pinch to zoom · drag to move · double-tap to reset" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Два пальці – масштаб · один – зсув · подвійний дотик – скинути"
           }
         }
       }

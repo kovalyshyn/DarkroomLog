@@ -34,19 +34,65 @@ enum DarkroomColor {
     static let actionIdle    = Color(red: 0.3,  green: 0.05, blue: 0.05)
 }
 
-// MARK: - Share card palette (exported image; always dark by design)
-enum ShareCardColor {
-    static let background = Color(white: 0.07)
-    static let hairline   = Color.white.opacity(0.08)
-    static let title      = Color.white
-    static let value      = Color.white.opacity(0.9)
-    static let secondary  = Color.white.opacity(0.7)
-    static let muted      = Color.white.opacity(0.45)
-    static let label      = Color.white.opacity(0.35)
-    static let icon       = Color.white.opacity(0.4)
-    static let footnote   = Color.white.opacity(0.25)
-    static let badgeFill  = Color.white.opacity(0.1)
-    static let badgeText  = Color.white.opacity(0.6)
+// MARK: - Share card palette (exported image; independent of the app's own light/dark look)
+struct ShareCardPalette {
+    var background: Color
+    var hairline: Color
+    var title: Color
+    var value: Color
+    var secondary: Color
+    var muted: Color
+    var label: Color
+    var icon: Color
+    var footnote: Color
+    var badgeFill: Color
+    var badgeText: Color
+
+    static let dark = ShareCardPalette(
+        background: Color(white: 0.07), hairline: .white.opacity(0.08), title: .white,
+        value: .white.opacity(0.9), secondary: .white.opacity(0.7), muted: .white.opacity(0.45),
+        label: .white.opacity(0.35), icon: .white.opacity(0.4), footnote: .white.opacity(0.25),
+        badgeFill: .white.opacity(0.1), badgeText: .white.opacity(0.6)
+    )
+
+    /// For paper: pure white costs no ink, and greys are strong enough for a home printer.
+    static let light = ShareCardPalette(
+        background: .white, hairline: .black.opacity(0.2), title: .black,
+        value: .black.opacity(0.9), secondary: .black.opacity(0.75), muted: .black.opacity(0.6),
+        label: .black.opacity(0.6), icon: .black.opacity(0.6), footnote: .black.opacity(0.5),
+        badgeFill: .black.opacity(0.08), badgeText: .black.opacity(0.7)
+    )
+}
+
+enum ShareCardTheme: String {
+    case dark, light
+
+    /// Remembered between exports, common to prints and film rolls.
+    static let storageKey = "shareCardTheme"
+
+    var palette: ShareCardPalette { self == .light ? .light : .dark }
+}
+
+extension EnvironmentValues {
+    @Entry var shareCardPalette: ShareCardPalette = .dark
+}
+
+extension View {
+    func shareCardTheme(_ theme: ShareCardTheme) -> some View {
+        environment(\.shareCardPalette, theme.palette)
+    }
+}
+
+struct ShareCardThemePicker: View {
+    @Binding var theme: ShareCardTheme
+
+    var body: some View {
+        Picker("Background", selection: $theme) {
+            Text("Dark").tag(ShareCardTheme.dark)
+            Text("Light, for printing").tag(ShareCardTheme.light)
+        }
+        .pickerStyle(.segmented)
+    }
 }
 
 /// Font sizes for a share card, scaled for full vs compact (landscape) layouts.
@@ -106,22 +152,23 @@ struct ShareCardRow: View {
     let label: LocalizedStringResource
     let value: String
     var metrics: ShareCardMetrics = .full
+    @Environment(\.shareCardPalette) private var palette
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: icon)
                 .font(.system(size: metrics.icon))
-                .foregroundStyle(ShareCardColor.icon)
+                .foregroundStyle(palette.icon)
                 .frame(width: 18)
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 2) {
                 Text(String(localized: label).uppercased())
                     .font(.system(size: metrics.tag, weight: .semibold))
-                    .foregroundStyle(ShareCardColor.label)
+                    .foregroundStyle(palette.label)
                     .tracking(0.8)
                 Text(value)
                     .font(.system(size: metrics.body))
-                    .foregroundStyle(ShareCardColor.value)
+                    .foregroundStyle(palette.value)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -129,15 +176,19 @@ struct ShareCardRow: View {
 }
 
 struct ShareCardHairline: View {
+    @Environment(\.shareCardPalette) private var palette
+
     var body: some View {
-        Rectangle().fill(ShareCardColor.hairline).frame(height: 1)
+        Rectangle().fill(palette.hairline).frame(height: 1)
     }
 }
 
 struct ShareCardFooter: View {
+    @Environment(\.shareCardPalette) private var palette
+
     var body: some View {
         Text("Generated with DarkroomLog")
             .font(.system(size: 10))
-            .foregroundStyle(ShareCardColor.footnote)
+            .foregroundStyle(palette.footnote)
     }
 }

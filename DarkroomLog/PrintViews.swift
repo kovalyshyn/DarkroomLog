@@ -326,7 +326,8 @@ struct PrintDetailView: View {
                 .accessibilityLabel("Share")
             }
         }
-        .sheet(isPresented: $showSharePreview) {
+        // Full screen, not a sheet: dragging the photo down must not pull the window with it.
+        .fullScreenCover(isPresented: $showSharePreview) {
             PrintSharePreviewSheet(print: print)
         }
         .onAppear {
@@ -495,8 +496,27 @@ enum ShareLayout: CaseIterable {
 struct PrintShareCardView: View {
     let print: Print
     var layout: ShareLayout = .portrait
-    var photoOffset: CGSize = .zero
-    var photoScale: CGFloat = 1.0
+    var crop: PhotoCrop = .centered
+    @Environment(\.shareCardPalette) private var palette
+
+    static let width: CGFloat = 390
+    static let landscapePhotoWidth: CGFloat = 200
+
+    /// Portrait shows the photo in its own proportions, so uncropped it is seen in full.
+    static func portraitPhotoHeight(for image: UIImage) -> CGFloat {
+        width * image.size.height / max(1, image.size.width)
+    }
+
+    private func photo(_ image: UIImage) -> some View {
+        GeometryReader { geo in
+            let rect = crop.photoRect(image: image.size, in: geo.size)
+            Image(uiImage: image)
+                .resizable()
+                .frame(width: rect.width, height: rect.height)
+                .offset(x: rect.minX, y: rect.minY)
+        }
+        .clipped()
+    }
 
     var body: some View {
         switch layout {
@@ -505,20 +525,12 @@ struct PrintShareCardView: View {
         }
     }
 
-    // Portrait: photo top, text below. The photo sits in a fixed frame matching its
-    // natural aspect, so at scale 1 / offset 0 it shows in full (no crop); zooming and
-    // dragging then reposition within that frame, mirroring the landscape layout.
+    // Portrait: photo top, text below.
     private var portraitCard: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let data = print.photoData, let uiImage = UIImage(data: data) {
-                let photoHeight = 390 * uiImage.size.height / max(1, uiImage.size.width)
-                Image(uiImage: uiImage)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: 390, height: photoHeight)
-                    .scaleEffect(photoScale)
-                    .offset(x: photoOffset.width, y: photoOffset.height)
-                    .clipped()
+                photo(uiImage)
+                    .frame(width: Self.width, height: Self.portraitPhotoHeight(for: uiImage))
             }
             infoBlock(compact: false)
             cardFooter
@@ -526,14 +538,14 @@ struct PrintShareCardView: View {
                 .padding(.bottom, 18)
         }
         .frame(width: 390)
-        .background(ShareCardColor.background)
+        .background(palette.background)
     }
 
     // Landscape: photo left (200pt), text right (190pt)
     // Height is determined by text content; photo fills via background
     private var landscapeCard: some View {
         let hasPhoto = print.photoData != nil
-        let photoWidth: CGFloat = 200
+        let photoWidth = Self.landscapePhotoWidth
         let textWidth: CGFloat = hasPhoto ? 190 : 390
 
         return HStack(alignment: .top, spacing: 0) {
@@ -553,15 +565,10 @@ struct PrintShareCardView: View {
         .background(
             HStack(spacing: 0) {
                 if let data = print.photoData, let uiImage = UIImage(data: data) {
-                    Image(uiImage: uiImage)
-                        .resizable()
-                        .scaledToFill()
+                    photo(uiImage)
                         .frame(width: photoWidth)
-                        .scaleEffect(photoScale)
-                        .offset(x: photoOffset.width, y: photoOffset.height)
-                        .clipped()
                 }
-                ShareCardColor.background
+                palette.background
             }
         )
     }
@@ -575,7 +582,7 @@ struct PrintShareCardView: View {
             if !print.name.isEmpty {
                 Text(print.name)
                     .font(.system(size: m.title, weight: .bold))
-                    .foregroundStyle(ShareCardColor.title)
+                    .foregroundStyle(palette.title)
                     .lineLimit(2)
             }
 
@@ -625,21 +632,23 @@ struct PrintSharePreviewSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var layout: ShareLayout = .portrait
     @State private var shareItems: [Any]? = nil
-    // Photo repositioning (both layouts)
-    @GestureState private var dragOffset: CGSize = .zero
-    @State private var accumulatedOffset: CGSize = .zero
-    @GestureState private var pinchScale: CGFloat = 1.0
-    @State private var accumulatedScale: CGFloat = 1.0
+    @AppStorage(ShareCardTheme.storageKey) private var theme: ShareCardTheme = .dark
+    @State private var photo: UIImage?
+    /// Each layout keeps its own framing, so switching back and forth loses nothing.
+    @State private var crops: [ShareLayout: PhotoCrop] = [:]
     @State private var landscapeCardHeight: CGFloat = 320
     @State private var portraitCardHeight: CGFloat = 480
 
-    private var photoOffset: CGSize {
-        CGSize(width: accumulatedOffset.width + dragOffset.width,
-               height: accumulatedOffset.height + dragOffset.height)
+    private var crop: Binding<PhotoCrop> {
+        Binding(get: { crops[layout] ?? .centered }, set: { crops[layout] = $0 })
     }
 
-    private var photoScale: CGFloat {
-        max(0.5, min(4.0, accumulatedScale * pinchScale))
+    /// The photo's frame inside the card, before the preview is scaled to the screen.
+    private func photoFrame(_ photo: UIImage) -> CGSize {
+        switch layout {
+        case .portrait: CGSize(width: PrintShareCardView.width, height: PrintShareCardView.portraitPhotoHeight(for: photo))
+        case .landscape: CGSize(width: PrintShareCardView.landscapePhotoWidth, height: landscapeCardHeight)
+        }
     }
 
     var body: some View {
@@ -655,9 +664,8 @@ struct PrintSharePreviewSheet: View {
                         Color(.systemGroupedBackground).ignoresSafeArea()
 
                         VStack(spacing: 8) {
-                            PrintShareCardView(print: print, layout: layout,
-                                               photoOffset: photoOffset,
-                                               photoScale: photoScale)
+                            PrintShareCardView(print: print, layout: layout)
+                                .shareCardTheme(theme)
                                 .frame(width: 390)
                                 .scaleEffect(scale, anchor: .top)
                                 .frame(
@@ -665,31 +673,19 @@ struct PrintSharePreviewSheet: View {
                                     height: cardHeight * scale,
                                     alignment: .top
                                 )
-                                .clipped()
+                                .overlay(alignment: .topLeading) {
+                                    // Lies exactly over the card's own photo and shows the live framing.
+                                    if let photo {
+                                        let size = photoFrame(photo)
+                                        PhotoCropView(image: photo, crop: crop)
+                                            .id(layout)
+                                            .frame(width: size.width * scale, height: size.height * scale)
+                                    }
+                                }
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
                                 .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
-                                .gesture(
-                                    DragGesture()
-                                        .updating($dragOffset) { value, state, _ in
-                                            state = CGSize(
-                                                width: value.translation.width / scale,
-                                                height: value.translation.height / scale
-                                            )
-                                        }
-                                        .onEnded { value in
-                                            accumulatedOffset.width  += value.translation.width  / scale
-                                            accumulatedOffset.height += value.translation.height / scale
-                                        }
-                                    .simultaneously(with:
-                                        MagnificationGesture()
-                                            .updating($pinchScale) { value, state, _ in state = value }
-                                            .onEnded { value in
-                                                accumulatedScale = max(0.5, min(4.0, accumulatedScale * value))
-                                            }
-                                    )
-                                )
-                            if print.photoData != nil {
-                                Text("Drag to reposition · pinch to zoom")
+                            if photo != nil {
+                                Text("Pinch to zoom · drag to move · double-tap to reset")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -706,17 +702,14 @@ struct PrintSharePreviewSheet: View {
                         Text("Landscape").tag(ShareLayout.landscape)
                     }
                     .pickerStyle(.segmented)
-                    .onChange(of: layout) { _, _ in
-                        accumulatedOffset = .zero
-                        accumulatedScale = 1.0
-                    }
+
+                    ShareCardThemePicker(theme: $theme)
 
                     Button {
                         Task { @MainActor in
                             let renderer = ImageRenderer(
-                                content: PrintShareCardView(print: print, layout: layout,
-                                                           photoOffset: photoOffset,
-                                                           photoScale: photoScale)
+                                content: PrintShareCardView(print: print, layout: layout, crop: crop.wrappedValue)
+                                    .shareCardTheme(theme)
                             )
                             renderer.scale = 3.0
                             if let img = renderer.uiImage, let url = saveToTemp(img) {
@@ -741,7 +734,10 @@ struct PrintSharePreviewSheet: View {
                 }
             }
         }
-        .task { await measureCardHeights() }
+        .task {
+            photo = print.photoData.flatMap(UIImage.init(data:))
+            await measureCardHeights()
+        }
         .sheet(isPresented: .init(
             get: { shareItems != nil },
             set: { if !$0 { shareItems = nil } }
@@ -761,8 +757,7 @@ struct PrintSharePreviewSheet: View {
         if let img = portrait.uiImage { portraitCardHeight = img.size.height }
 
         let landscape = ImageRenderer(
-            content: PrintShareCardView(print: print, layout: .landscape,
-                                        photoOffset: .zero, photoScale: 1.0)
+            content: PrintShareCardView(print: print, layout: .landscape)
         )
         landscape.scale = 1.0
         if let img = landscape.uiImage { landscapeCardHeight = img.size.height }
