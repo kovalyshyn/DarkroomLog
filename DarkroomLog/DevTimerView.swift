@@ -173,6 +173,7 @@ struct DevTimerView: View {
                 )
             }
         }
+        .blocksQuickActions(while: inProgress)
         .preferredColorScheme(.dark)
         .statusBarHidden(true)
         .sensoryFeedback(.impact(weight: .medium), trigger: inProgress)

@@ -146,6 +146,7 @@ struct TimerView: View {
             guard darkroomMode, isRunning else { return }
             screen?.brightness = (phase == .active) ? Self.dimmedBrightness : originalBrightness
         }
+        .blocksQuickActions(while: isRunning)
         .preferredColorScheme(.dark)
         .statusBarHidden(true)
         .sensoryFeedback(.impact(weight: .medium), trigger: isRunning)
