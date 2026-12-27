@@ -38,7 +38,7 @@ struct SessionDetailView: View {
                         duplicate: { duplicatePrint(entry) },
                         copyText: entry.copySummary,
                         delete: { context.delete(entry) },
-                        confirmDelete: "Delete this print?"
+                        confirmDelete: String(localized: "Delete this print?")
                     ))
                 }
 
@@ -49,7 +49,7 @@ struct SessionDetailView: View {
                 }
             }
         }
-        .navigationTitle(session.name.isEmpty ? "Session" : session.name)
+        .navigationTitle(session.name.isEmpty ? String(localized: "Session") : session.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -71,7 +71,7 @@ struct SessionDetailView: View {
     }
 
     @ViewBuilder
-    private func equipmentRow(_ label: String, value: String) -> some View {
+    private func equipmentRow(_ label: LocalizedStringKey, value: String) -> some View {
         LabeledContent(label, value: value.isEmpty ? "—" : value)
             .font(.subheadline)
     }

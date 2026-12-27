@@ -287,7 +287,7 @@ nonisolated final class MeterCapturePipeline: NSObject, AVCaptureVideoDataOutput
     private static func label(for lens: AVCaptureDevice, wideFOV: Double, isWide: Bool) -> String {
         if isWide { return "1×" }
         let fov = Double(lens.activeFormat.videoFieldOfView)
-        guard fov > 0, wideFOV > 0 else { return "Tele" }
+        guard fov > 0, wideFOV > 0 else { return String(localized: "Tele") }
         let ratio = tan(wideFOV * .pi / 360) / tan(fov * .pi / 360)
         return "\(Int(ratio.rounded()))×"
     }

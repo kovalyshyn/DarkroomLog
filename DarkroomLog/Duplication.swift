@@ -8,7 +8,7 @@ private func joinSummary(_ parts: [String]) -> String {
 extension Session {
     /// A new, un-inserted session without prints; the date is now.
     func duplicated() -> Session {
-        Session(name: name + " copy", enlarger: enlarger, lens: lens,
+        Session(name: String(localized: "\(name) copy"), enlarger: enlarger, lens: lens,
                 paper: paper, developer: developer, comment: comment)
     }
 
@@ -60,7 +60,7 @@ extension ChemBatch {
     }
 
     var copySummary: String {
-        joinSummary([name, "\(usedUnits)/\(maxUnits) rolls"])
+        joinSummary([name, String(localized: "\(usedUnits)/\(maxUnits) rolls")])
     }
 }
 

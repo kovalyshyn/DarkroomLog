@@ -26,7 +26,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     private func registerCategories() {
         let dismissAction = UNNotificationAction(
             identifier: dismissActionId,
-            title: "Done",
+            title: String(localized: "Done"),
             options: [.destructive]
         )
         let category = UNNotificationCategory(
@@ -47,7 +47,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         let duration = TimeInterval(minutes * 60)
 
         let content = UNMutableNotificationContent()
-        content.title = "Wash complete"
+        content.title = String(localized: "Wash complete")
         content.body = label
         content.sound = .default
         content.categoryIdentifier = categoryId
@@ -70,7 +70,7 @@ class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
 
     func scheduleDevStepEnd(at date: Date, stepName: String) {
         let content = UNMutableNotificationContent()
-        content.title = "Development step finished"
+        content.title = String(localized: "Development step finished")
         content.body = stepName
         content.sound = .default
         content.interruptionLevel = .timeSensitive

@@ -117,15 +117,14 @@ struct SessionListView: View {
         let s = max(0, Int(seconds))
         let m = s / 60
         let sec = s % 60
-        return String(format: "%d:%02d remaining", m, sec)
+        return String(localized: "\(String(format: "%d:%02d", m, sec)) remaining")
     }
 
     private func deleteTitle(for session: Session) -> String {
         let n = session.prints.count
         switch n {
-        case 0:  return "Delete this session?"
-        case 1:  return "Delete this session and its 1 print?"
-        default: return "Delete this session and its \(n) prints?"
+        case 0:  return String(localized: "Delete this session?")
+        default: return String(localized: "Delete this session and its \(n) prints?")
         }
     }
 }
@@ -136,10 +135,10 @@ struct SessionRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(session.name.isEmpty ? "Untitled session" : session.name)
+                Text(session.name.isEmpty ? String(localized: "Untitled session") : session.name)
                     .font(.headline)
                 Spacer()
-                BadgeView(text: "\(session.prints.count) prints", tint: .blue)
+                BadgeView(text: String(localized: "\(session.prints.count) prints"), tint: .blue)
             }
 
             HStack(spacing: 8) {

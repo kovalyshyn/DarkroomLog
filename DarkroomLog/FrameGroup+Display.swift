@@ -4,14 +4,14 @@ extension FrameGroup {
     var isAllFrames: Bool { fromFrame == nil && toFrame == nil }
 
     var rangeLabel: String {
-        guard let from = fromFrame, let to = toFrame else { return "All frames" }
+        guard let from = fromFrame, let to = toFrame else { return String(localized: "All frames") }
         return from == to ? "\(from)" : "\(from)–\(to)"
     }
 
     var rowTitle: String {
         var parts = [rangeLabel]
         if !lens.isEmpty { parts.append(lens) }
-        parts.append(filter.isEmpty ? "no filter" : filter)
+        parts.append(filter.isEmpty ? String(localized: "no filter") : filter)
         return parts.joined(separator: " · ")
     }
 }

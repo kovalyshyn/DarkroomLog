@@ -106,9 +106,9 @@ struct TimerView: View {
                 }
 
                 let hintText: String = {
-                    if isRunning { return "tap · knock · toss to restart" }
-                    if skipIntervals && !intervals.isEmpty { return "tap to continue free" }
-                    return "tap to start"
+                    if isRunning { return String(localized: "tap · knock · toss to restart") }
+                    if skipIntervals && !intervals.isEmpty { return String(localized: "tap to continue free") }
+                    return String(localized: "tap to start")
                 }()
                 Text(hintText)
                     .font(.system(size: 13, weight: .regular))

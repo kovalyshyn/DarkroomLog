@@ -100,7 +100,7 @@ enum BackupError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .newerVersion:
-            return "This backup was created by a newer version of DarkroomLog."
+            return String(localized: "This backup was created by a newer version of DarkroomLog.")
         }
     }
 }

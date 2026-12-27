@@ -144,6 +144,7 @@
 			knownRegions = (
 				en,
 				Base,
+				uk,
 			);
 			mainGroup = 74542D182F7877EA00B43A71;
 			minimizedProjectReferenceProxies = 1;

@@ -23,13 +23,13 @@ struct AboutView: View {
             .listRowBackground(Color.clear)
 
             Section("About") {
-                Text("DarkroomLog is a session logger, film catalog, and chemistry tracker for analog darkroom photographers.")
+                Text("DarkroomLog is a print session logger, film catalog, chemistry tracker, and light meter for film photographers. The meter measures a spot or shows a zone map, with reciprocity and bellows compensation.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 4)
             }
 
-            Section("Developer") {
+            Section(String(localized: "about.developer", defaultValue: "Developer")) {
                 LabeledContent("Author", value: "Vitalii Kovalyshyn")
                 Link(destination: URL(string: "https://filmly.co.ua")!) {
                     LabeledContent("Community") {

@@ -48,7 +48,7 @@ struct ChemistryView: View {
                         duplicate: { context.insert(batch.duplicated()) },
                         copyText: batch.copySummary,
                         delete: { context.delete(batch) },
-                        confirmDelete: "Delete \(batch.name)?",
+                        confirmDelete: String(localized: "Delete \(batch.name)?"),
                         swipeDuplicate: false
                     ))
                 }
@@ -91,17 +91,17 @@ struct ChemBatchRow: View {
 
     private var statusText: String {
         switch batch.expiryTier {
-        case .expired: return batch.isExpired ? "Expired" : "Exhausted"
-        case .warning: return batch.daysLeft < 14 ? "Expires in \(batch.daysLeft)d" : "Heavily used"
-        case .fresh:   return "Until \(batch.expiryDate.formatted(date: .abbreviated, time: .omitted))"
+        case .expired: return batch.isExpired ? String(localized: "Expired") : String(localized: "Exhausted")
+        case .warning: return batch.daysLeft < 14 ? String(localized: "Expires in \(batch.daysLeft)d") : String(localized: "Heavily used")
+        case .fresh:   return String(localized: "Until \(batch.expiryDate.formatted(date: .abbreviated, time: .omitted))")
         }
     }
 
     private var statusA11y: String {
         switch batch.expiryTier {
-        case .expired: return "Expired or exhausted"
-        case .warning: return "Needs attention"
-        case .fresh:   return "Fresh"
+        case .expired: return String(localized: "Expired or exhausted")
+        case .warning: return String(localized: "Needs attention")
+        case .fresh:   return String(localized: "Fresh")
         }
     }
 
@@ -189,9 +189,9 @@ struct ChemBatchDetailView: View {
             Section("Details") {
                 LabeledContent("Mixed on", value: batch.mixedOn.formatted(date: .long, time: .omitted))
                     .font(.subheadline)
-                LabeledContent("Capacity", value: "\(batch.maxUnits) rolls")
+                LabeledContent("Capacity", value: String(localized: "\(batch.maxUnits) rolls"))
                     .font(.subheadline)
-                LabeledContent("Shelf life", value: "\(batch.expiryMonths) months")
+                LabeledContent("Shelf life", value: String(localized: "\(batch.expiryMonths) months"))
                     .font(.subheadline)
                 if !batch.notes.isEmpty {
                     Text(batch.notes)

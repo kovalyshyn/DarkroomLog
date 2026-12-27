@@ -117,7 +117,7 @@ struct SettingsView: View {
                         exportDocument = BackupFileDocument(data: data)
                         showingExporter = true
                     } catch {
-                        alertMessage = "Export failed: \(error.localizedDescription)"
+                        alertMessage = String(localized: "Export failed: \(error.localizedDescription)")
                         showAlert = true
                     }
                 } label: {
@@ -146,7 +146,7 @@ struct SettingsView: View {
             defaultFilename: exportFilename
         ) { result in
             if case .failure(let error) = result {
-                alertMessage = "Export failed: \(error.localizedDescription)"
+                alertMessage = String(localized: "Export failed: \(error.localizedDescription)")
                 showAlert = true
             }
         }
@@ -170,9 +170,9 @@ struct SettingsView: View {
                 defer { if accessed { url.stopAccessingSecurityScopedResource() } }
                 do {
                     try BackupManager.restore(from: url, context: context)
-                    alertMessage = "Backup restored successfully."
+                    alertMessage = String(localized: "Backup restored successfully.")
                 } catch {
-                    alertMessage = "Restore failed: \(error.localizedDescription)"
+                    alertMessage = String(localized: "Restore failed: \(error.localizedDescription)")
                 }
                 showAlert = true
                 pendingRestoreURL = nil

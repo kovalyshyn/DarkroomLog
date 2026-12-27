@@ -40,7 +40,7 @@ struct AddPrintView: View {
                         pickingRoll = true
                     } label: {
                         HStack {
-                            Text(selectedRoll?.displayLabel ?? "None")
+                            Text(selectedRoll?.displayLabel ?? String(localized: "None"))
                                 .foregroundStyle(selectedRoll == nil ? .secondary : .primary)
                             Spacer()
                             Image(systemName: "chevron.right")
@@ -50,7 +50,7 @@ struct AddPrintView: View {
                     }
                     .foregroundStyle(.primary)
                 }
-                .accessibilityLabel("Film roll: \(selectedRoll?.displayLabel ?? "none")")
+                .accessibilityLabel("Film roll: \(selectedRoll?.displayLabel ?? String(localized: "None"))")
 
                 Section("Exposure") {
                     HStack {
@@ -314,7 +314,7 @@ struct PrintDetailView: View {
                 }
             }
         }
-        .navigationTitle(print.name.isEmpty ? "Print detail" : print.name)
+        .navigationTitle(print.name.isEmpty ? String(localized: "Print detail") : print.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -399,7 +399,7 @@ struct PrintDetailView: View {
         let s = max(0, Int(seconds))
         let m = s / 60
         let sec = s % 60
-        return String(format: "%d:%02d remaining", m, sec)
+        return String(localized: "\(String(format: "%d:%02d", m, sec)) remaining")
     }
 }
 
@@ -476,7 +476,7 @@ struct StarRatingView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(star) star\(star == 1 ? "" : "s")")
+                .accessibilityLabel("\(star) stars")
                 .accessibilityAddTraits(star <= rating ? .isSelected : [])
             }
         }

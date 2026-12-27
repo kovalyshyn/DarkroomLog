@@ -7,11 +7,11 @@ enum FilmRollStatus: String, CaseIterable {
 
     var label: String {
         switch self {
-        case .loaded:     return "Loaded"
-        case .exposed:    return "Exposed"
-        case .developing: return "Developing"
-        case .developed:  return "Developed"
-        case .done:       return "Done"
+        case .loaded:     return String(localized: "Loaded")
+        case .exposed:    return String(localized: "Exposed")
+        case .developing: return String(localized: "Developing")
+        case .developed:  return String(localized: "Developed")
+        case .done:       return String(localized: "Done")
         }
     }
 
@@ -41,25 +41,51 @@ enum EquipmentType: String, CaseIterable {
 
     var label: String {
         switch self {
-        case .enlarger:  return "Enlarger"
-        case .camera:    return "Camera"
-        case .filmStock: return "Film Stock"
-        case .lens:      return "Lens"
-        case .filter:    return "Filter"
-        case .paper:     return "Paper"
-        case .developer: return "Developer"
+        case .enlarger:  return String(localized: "Enlarger")
+        case .camera:    return String(localized: "Camera")
+        case .filmStock: return String(localized: "Film Stock")
+        case .lens:      return String(localized: "Lens")
+        case .filter:    return String(localized: "Filter")
+        case .paper:     return String(localized: "Paper")
+        case .developer: return String(localized: "Developer")
         }
     }
 
     var pluralLabel: String {
         switch self {
-        case .enlarger:  return "Enlargers"
-        case .camera:    return "Cameras"
-        case .filmStock: return "Film Stocks"
-        case .lens:      return "Lenses"
-        case .filter:    return "Filters"
-        case .paper:     return "Papers"
-        case .developer: return "Developers"
+        case .enlarger:  return String(localized: "Enlargers")
+        case .camera:    return String(localized: "Cameras")
+        case .filmStock: return String(localized: "Film Stocks")
+        case .lens:      return String(localized: "Lenses")
+        case .filter:    return String(localized: "Filters")
+        case .paper:     return String(localized: "Papers")
+        case .developer: return String(localized: "Developers")
+        }
+    }
+
+    /// Whole phrases, not "No " + plural: other languages inflect the noun.
+    var emptyLabel: String {
+        switch self {
+        case .enlarger:  return String(localized: "No Enlargers")
+        case .camera:    return String(localized: "No Cameras")
+        case .filmStock: return String(localized: "No Film Stocks")
+        case .lens:      return String(localized: "No Lenses")
+        case .filter:    return String(localized: "No Filters")
+        case .paper:     return String(localized: "No Papers")
+        case .developer: return String(localized: "No Developers")
+        }
+    }
+
+    /// Whole phrases, not "New " + name: the adjective agrees in gender in other languages.
+    var newLabel: String {
+        switch self {
+        case .enlarger:  return String(localized: "New Enlarger")
+        case .camera:    return String(localized: "New Camera")
+        case .filmStock: return String(localized: "New Film Stock")
+        case .lens:      return String(localized: "New Lens")
+        case .filter:    return String(localized: "New Filter")
+        case .paper:     return String(localized: "New Paper")
+        case .developer: return String(localized: "New Developer")
         }
     }
 }

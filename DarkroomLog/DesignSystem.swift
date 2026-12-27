@@ -103,7 +103,7 @@ struct StarRatingDisplay: View {
 
 struct ShareCardRow: View {
     let icon: String
-    let label: String
+    let label: LocalizedStringResource
     let value: String
     var metrics: ShareCardMetrics = .full
 
@@ -115,7 +115,7 @@ struct ShareCardRow: View {
                 .frame(width: 18)
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 2) {
-                Text(label.uppercased())
+                Text(String(localized: label).uppercased())
                     .font(.system(size: metrics.tag, weight: .semibold))
                     .foregroundStyle(ShareCardColor.label)
                     .tracking(0.8)

@@ -102,10 +102,10 @@ struct MeterView: View {
                 memoryFullHint = true
                 UINotificationFeedbackGenerator().notificationOccurred(.error)
             case .low:
-                warning = "LOW"
+                warning = String(localized: "LOW")
                 UINotificationFeedbackGenerator().notificationOccurred(.warning)
             case .over:
-                warning = "OVER"
+                warning = String(localized: "OVER")
                 UINotificationFeedbackGenerator().notificationOccurred(.warning)
             case .noFrame:
                 break
@@ -221,7 +221,7 @@ struct MeterView: View {
             }
         }
         .font(.system(size: 34, weight: .semibold, design: .rounded).monospacedDigit())
-        .accessibilityLabel(warning ?? shownFilmEV.map { "EV \(evText($0))" } ?? "No reading")
+        .accessibilityLabel(warning ?? shownFilmEV.map { "EV \(evText($0))" } ?? String(localized: "No reading"))
     }
 
     /// Raw camera numbers behind the live reading, for diagnosing calibration.

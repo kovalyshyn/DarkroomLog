@@ -104,7 +104,7 @@ struct SessionFormView: View {
 }
 
 struct EquipmentRow: View {
-    let label: String
+    let label: LocalizedStringKey
     let value: String
     let onTap: () -> Void
 
@@ -113,7 +113,7 @@ struct EquipmentRow: View {
             HStack {
                 Text(label).foregroundStyle(.primary)
                 Spacer()
-                Text(value.isEmpty ? "Select…" : value)
+                Text(value.isEmpty ? String(localized: "Select…") : value)
                     .foregroundStyle(value.isEmpty ? .tertiary : .secondary)
                 Image(systemName: "chevron.right")
                     .font(.caption2)

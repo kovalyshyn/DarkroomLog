@@ -61,16 +61,23 @@ nonisolated enum MeterMath {
         let k = Int((3 * log2(seconds)).rounded())
         let index = k - minShutterStep
         if index < 0 { return "—" }
-        if index < shutterLabels.count { return shutterLabels[index] }
+        if index < shutterLabels.count { return localizedUnit(shutterLabels[index]) }
         let total = Int(seconds.rounded())
-        if total < 60 { return "\(total)s" }
+        if total < 60 { return String(localized: "\(total)s") }
         if total < 3600 {
             let m = total / 60, s = total % 60
-            return s == 0 ? "\(m)m" : "\(m)m \(s)s"
+            return s == 0 ? String(localized: "\(m)m") : String(localized: "\(m)m \(s)s")
         }
         let minutes = Int((seconds / 60).rounded())
         let h = minutes / 60, m = minutes % 60
-        return m == 0 ? "\(h)h" : "\(h)h \(m)m"
+        return m == 0 ? String(localized: "\(h)h") : String(localized: "\(h)h \(m)m")
+    }
+
+    /// "2.5s" with the seconds unit in the app's language; fractions like "1/60" carry no unit.
+    private static func localizedUnit(_ label: String) -> String {
+        guard label.hasSuffix("s") else { return label }
+        let value = String(label.dropLast())
+        return String(localized: "\(value)s")
     }
 
     static let reciprocityExponentRange: ClosedRange<Double> = 1...1.5

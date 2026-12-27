@@ -55,11 +55,11 @@ struct DevTimerView: View {
 
     private var hintText: String {
         switch engine.phase {
-        case .idle: "tap to start"
-        case .running: "tap to pause · swipe ← to skip"
-        case .paused: "tap to resume · swipe ← to skip"
-        case .awaitingNextStep: "tap to start step \(engine.stepIndex + 1) · swipe ← to skip"
-        case .finished: "done · swipe → to exit"
+        case .idle: String(localized: "tap to start")
+        case .running: String(localized: "tap to pause · swipe ← to skip")
+        case .paused: String(localized: "tap to resume · swipe ← to skip")
+        case .awaitingNextStep: String(localized: "tap to start step \(engine.stepIndex + 1) · swipe ← to skip")
+        case .finished: String(localized: "done · swipe → to exit")
         }
     }
 
@@ -169,7 +169,7 @@ struct DevTimerView: View {
             } else if oldPhase == .active, engine.phase == .running, let end = engine.stepEndDate() {
                 NotificationManager.shared.scheduleDevStepEnd(
                     at: end,
-                    stepName: currentStepName ?? "Step \(engine.stepIndex + 1)"
+                    stepName: currentStepName ?? String(localized: "Step \(engine.stepIndex + 1)")
                 )
             }
         }

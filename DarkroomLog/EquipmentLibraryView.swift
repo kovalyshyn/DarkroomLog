@@ -76,7 +76,7 @@ struct EquipmentCategoryView: View {
         .overlay {
             if items.isEmpty {
                 ContentUnavailableView(
-                    "No \(type.pluralLabel)",
+                    type.emptyLabel,
                     systemImage: "tray",
                     description: Text("Tap + to add your first item.")
                 )
@@ -89,7 +89,7 @@ struct EquipmentCategoryView: View {
                 }
             }
         }
-        .alert("New \(type.label)", isPresented: $showingAdd) {
+        .alert(type.newLabel, isPresented: $showingAdd) {
             TextField("Name", text: $newName)
             Button("Add") {
                 do {
@@ -199,7 +199,7 @@ struct EquipmentPickerView: View {
                     }
                 }
             }
-            .alert("New \(type.label)", isPresented: $showingAdd) {
+            .alert(type.newLabel, isPresented: $showingAdd) {
                 TextField("Name", text: $newName)
                 Button("Add") {
                     do {

@@ -32,7 +32,7 @@ struct FilmRollListView: View {
                         duplicate: { context.insert(roll.duplicated()) },
                         copyText: roll.copySummary,
                         delete: { deleteRoll(roll, context: context) },
-                        confirmDelete: "Delete this roll?"
+                        confirmDelete: String(localized: "Delete this roll?")
                     ))
                 }
             }
@@ -79,7 +79,7 @@ struct FilmRollRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(roll.name.isEmpty ? "Unnamed roll" : roll.name)
+                Text(roll.name.isEmpty ? String(localized: "Unnamed roll") : roll.name)
                     .font(.headline)
                 Spacer()
                 BadgeView(text: roll.rollStatus.label, tint: roll.rollStatus.color)
@@ -149,7 +149,7 @@ struct FilmRollDetailView: View {
             }
 
             if !roll.film.isEmpty || !roll.developer.isEmpty || !roll.camera.isEmpty {
-                Section("Film") {
+                Section(String(localized: "roll.filmSection", defaultValue: "Film")) {
                     if !roll.film.isEmpty      { LabeledContent("Film Stock", value: roll.film).font(.subheadline) }
                     if !roll.developer.isEmpty { LabeledContent("Developer",  value: roll.developer).font(.subheadline) }
                     if !roll.camera.isEmpty    { LabeledContent("Camera",     value: roll.camera).font(.subheadline) }
@@ -207,7 +207,7 @@ struct FilmRollDetailView: View {
                 ForEach(Array(sortedSteps.enumerated()), id: \.element.persistentModelID) { i, step in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(step.name.isEmpty ? "Step \(i + 1)" : step.name)
+                            Text(step.name.isEmpty ? String(localized: "Step \(i + 1)") : step.name)
                                 .font(.subheadline)
                             Text(formatDevSeconds(step.seconds))
                                 .font(.caption)
@@ -312,7 +312,7 @@ struct FilmRollDetailView: View {
         .onChange(of: roll.devSteps.count) { _, n in
             if n < 2 { editMode = .inactive }
         }
-        .navigationTitle(roll.name.isEmpty ? (roll.film.isEmpty ? "Roll" : roll.film) : roll.name)
+        .navigationTitle(roll.name.isEmpty ? (roll.film.isEmpty ? String(localized: "Roll") : roll.film) : roll.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -409,9 +409,9 @@ struct FilmRollDetailView: View {
     private func formatDevSeconds(_ s: Int) -> String {
         let m = s / 60
         let sec = s % 60
-        if m == 0 { return "\(sec)s" }
-        if sec == 0 { return "\(m)m" }
-        return "\(m)m \(sec)s"
+        if m == 0 { return String(localized: "\(sec)s") }
+        if sec == 0 { return String(localized: "\(m)m") }
+        return String(localized: "\(m)m \(sec)s")
     }
 }
 
@@ -442,7 +442,7 @@ struct FilmRollShareCardView: View {
             // Header bar
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(roll.name.isEmpty ? (roll.film.isEmpty ? "Film Roll" : roll.film) : roll.name)
+                    Text(roll.name.isEmpty ? (roll.film.isEmpty ? String(localized: "Film Roll") : roll.film) : roll.name)
                         .font(.system(size: 26, weight: .bold))
                         .foregroundStyle(ShareCardColor.title)
                     Text(roll.date.formatted(date: .long, time: .omitted))
@@ -496,7 +496,7 @@ struct FilmRollShareCardView: View {
                 Image(systemName: DRIcon.prints)
                     .font(.system(size: 13))
                     .foregroundStyle(ShareCardColor.icon)
-                Text(printCount == 1 ? "1 print" : "\(printCount) prints")
+                Text("\(printCount) prints")
                     .font(.system(size: 14))
                     .foregroundStyle(ShareCardColor.secondary)
                 Spacer()
@@ -724,7 +724,7 @@ struct FilmRollFormView: View {
                     }
                 }
 
-                Section("Film") {
+                Section(String(localized: "roll.filmSection", defaultValue: "Film")) {
                     EquipmentRow(label: "Film Stock", value: film)      { pickingFilmStock = true }
                     EquipmentRow(label: "Developer",  value: developer) { pickingDeveloper = true }
                     EquipmentRow(label: "Camera",     value: camera)    { pickingCamera = true }

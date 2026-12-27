@@ -51,10 +51,10 @@ struct EquipmentStore {
     func duplicate(_ item: Equipment) throws -> Equipment {
         guard let type = EquipmentType(rawValue: item.category) else { throw EquipmentError.duplicate }
         let base = item.name.trimmingCharacters(in: .whitespaces)
-        var candidate = "\(base) copy"
+        var candidate = String(localized: "\(base) copy")
         var n = 2
         while exists(candidate, in: type, excluding: nil) {
-            candidate = "\(base) copy \(n)"
+            candidate = String(localized: "\(base) copy \(n)")
             n += 1
         }
         return try add(candidate, type: type)
